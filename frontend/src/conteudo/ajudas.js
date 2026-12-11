@@ -3,48 +3,42 @@
 
 export const AJUDAS = {
   lotofacil: {
+    passos: 'lotofacil', // oferece "Mostrar o passo a passo na tela" (PrimeirosPassos)
     titulo: 'Como montar jogos da Lotofácil',
     resumo: 'Você informa quanto quer gastar e o sistema devolve os jogos de 15 dezenas mais bem distribuídos para esse valor.',
     blocos: [
       {
         titulo: 'Passo a passo',
         itens: [
-          'Em "Jogo rápido", digite o valor e toque em Gerar. Não precisa escolher nenhuma dezena.',
-          'Se quiser, ajuste antes as dezenas que entram nos jogos, as fixas e a estratégia.',
-          'Os jogos aparecem na tela Jogos, prontos para copiar, baixar ou imprimir.',
+          'Diga quanto quer gastar (já vem R$ 35, que pagam 10 jogos). Não precisa escolher nenhuma dezena.',
+          'Escolha como quer jogar, ou deixe em Espalhar.',
+          'Toque no botão Gerar. Os jogos aparecem na tela Jogos, prontos para copiar, baixar ou imprimir.',
         ],
       },
       {
-        titulo: 'As duas estratégias',
+        titulo: 'Os três jeitos de jogar',
         itens: [
           'Espalhar: jogos o mais diferentes possível entre si. É a opção padrão e a que dá mais chance de algum jogo premiar.',
           'Fechamento: jogos montados para garantir um mínimo de pontos, desde que as dezenas sorteadas caiam no grupo que você escolheu.',
+          'Pontuar sempre: um conjunto fixo de jogos que faz pelo menos 11 pontos em qualquer sorteio. Custa mais do que o prêmio garantido.',
         ],
       },
+      { titulo: 'Termos técnicos', texto: 'Em outros sites, o grupo de dezenas é chamado de "pool", o teste no histórico de "backtest" e o jeito Espalhar de "espalhamento" ou "cobertura".' },
       { titulo: 'O que esperar', texto: 'Nenhuma estratégia muda a probabilidade do sorteio. O sistema só organiza melhor o dinheiro que você decidiu apostar.' },
     ],
   },
-  jogoRapido: {
-    titulo: 'Jogo rápido',
-    resumo: 'O caminho mais curto: valor e um toque.',
-    blocos: [
-      { titulo: 'O que você informa', texto: 'Só o valor que quer gastar por concurso. Cada jogo simples da Lotofácil custa R$ 3,50, então R$ 50 pagam 14 jogos.' },
-      { titulo: 'O que o sistema faz', texto: 'Usa as configurações que estiverem na tela. Se você não mexeu em nada, são as 25 dezenas, sem fixas, com os jogos espalhados.' },
-      { titulo: 'Quantas dezenas escolher', texto: 'Nenhuma. A escolha de dezenas e de fixas, mais abaixo, é opcional.' },
-    ],
-  },
   pool: {
-    titulo: 'Dezenas que entram nos jogos',
-    resumo: 'É o grupo de dezenas de onde todos os jogos são montados. Dezena fora do grupo não aparece em jogo nenhum.',
+    titulo: 'Grupo de dezenas',
+    resumo: 'É o grupo de dezenas de onde todos os jogos são montados. Dezena fora do grupo não aparece em jogo nenhum. Em outros sites ele é chamado de "pool".',
     blocos: [
       { titulo: 'Quantas dezenas selecionar', texto: 'De 15 a 25. Com 25 (todas) os jogos ficam o mais espalhados possível. Com menos, os jogos se concentram: se o sorteio cair dentro do grupo você pontua mais, se cair fora pontua menos.' },
       {
         titulo: 'Formas de escolher',
         itens: [
-          'Mais frequentes: as que mais saíram no período.',
+          'Mais sorteadas: as que mais saíram no período.',
           'Equilibrado: mistura ímpares e pares na proporção usual.',
-          'Aleatório: sorteio neutro.',
-          'Manual: você toca nas dezenas que quer.',
+          'Ao acaso: sorteio neutro.',
+          'Eu escolho: você toca nas dezenas que quer.',
         ],
       },
       { titulo: 'Atenção', texto: 'Um grupo de 15 dezenas só permite 1 jogo. Para gerar vários jogos diferentes, use 16 ou mais.' },
@@ -68,26 +62,27 @@ export const AJUDAS = {
     ],
   },
   espalhar: {
-    titulo: 'Estratégia: espalhar (máximo de acertos)',
+    titulo: 'Espalhar: mais chance de premiar',
     resumo: 'Monta jogos que se repetem o mínimo possível entre si, para cobrir o maior número de resultados diferentes.',
     blocos: [
       { titulo: 'Como funciona', texto: 'Dois jogos muito parecidos premiam nos mesmos sorteios, o que é pagar duas vezes pela mesma chance. O sistema mede esse desperdício e escolhe os jogos que menos se sobrepõem.' },
       { titulo: 'O que você precisa informar', texto: 'Só o orçamento. Funciona melhor com as 25 dezenas no grupo.' },
       { titulo: 'O que esperar', texto: 'A maior chance de pelo menos um jogo fazer 11, 12, 13 ou 14 pontos com o valor apostado. É a opção recomendada para a maioria dos casos.' },
+      { titulo: 'Termo técnico', texto: 'Em textos sobre loteria, isso se chama "espalhamento" ou "cobertura".' },
     ],
   },
   fechamento: {
-    titulo: 'Estratégia: fechamento (garantia)',
+    titulo: 'Fechamento: garantia dentro de um grupo',
     resumo: 'Monta jogos que garantem um mínimo de pontos, com uma condição: as dezenas sorteadas precisam cair dentro do grupo que você escolheu.',
     blocos: [
       { titulo: 'Exemplo', texto: '"13 se acertar 15 das 18": você escolhe 18 dezenas. Se as 15 sorteadas estiverem entre elas, pelo menos um dos seus jogos faz 13 pontos ou mais.' },
       { titulo: 'Quantas dezenas selecionar', texto: 'De 16 a 22 costuma funcionar bem. Quanto maior o grupo, mais jogos são necessários para fechar a garantia; com 25 dezenas, a garantia quase nunca fecha em orçamentos comuns.' },
-      { titulo: 'Qual garantia escolher', texto: 'Deixe em "Auto": o sistema testa as garantias possíveis e fica com a melhor que o seu número de jogos consegue fechar.' },
+      { titulo: 'Qual garantia escolher', texto: 'Deixe em "Automática" (em Opções avançadas): o sistema testa as garantias possíveis e fica com a melhor que o seu número de jogos consegue fechar.' },
       { titulo: 'O que esperar', texto: 'A garantia só vale quando a condição acontece, e a tela Jogos mostra a chance disso. Fora da condição, o fechamento costuma premiar menos que os jogos espalhados.' },
     ],
   },
   historico: {
-    titulo: 'Conferência no histórico',
+    titulo: 'Como teriam ido no passado',
     resumo: 'Mostra como esses mesmos jogos teriam se saído se fossem repetidos em todos os concursos já realizados.',
     blocos: [
       { titulo: 'Como ler', texto: 'A porcentagem é a parcela dos concursos em que pelo menos um dos seus jogos atingiu aquela pontuação.' },
@@ -98,15 +93,16 @@ export const AJUDAS = {
     titulo: 'Matriz de garantia',
     resumo: 'É a prova do fechamento: para cada situação possível, a pior pontuação que o seu conjunto de jogos pode fazer.',
     blocos: [
-      { titulo: 'Como ler', texto: 'Cada linha é "saíram j dezenas do seu grupo". "Garante ≥" é o mínimo de pontos do seu melhor jogo nessa situação, e "P(ocorrer)" é a chance de a situação acontecer.' },
+      { titulo: 'Como ler', texto: 'Cada linha é "saíram tantas dezenas do seu grupo". "Garante" é o mínimo de pontos do seu melhor jogo nessa situação, e "Chance de acontecer" é a frequência com que essa situação aparece nos sorteios.' },
       { titulo: 'O asterisco', texto: 'Indica que a linha foi conferida por amostragem, porque há combinações demais para testar todas.' },
     ],
   },
   backtest: {
-    titulo: 'Backtest',
-    resumo: 'Simula apostar os seus jogos em todos os concursos do período e compara com a mesma quantidade de jogos sorteados ao acaso.',
+    titulo: 'Teste no histórico',
+    resumo: 'Simula apostar os seus jogos em todos os concursos do período e compara com a mesma quantidade de jogos sorteados ao acaso. Em inglês, "backtest".',
     blocos: [
-      { titulo: 'Como ler', texto: 'Gasto total, retorno total e resultado líquido somam todos os concursos. O ROI é o retorno dividido pelo gasto.' },
+      { titulo: 'Como ler', texto: 'Gasto, retorno e resultado somam todos os concursos. "De cada R$ 1 apostado, voltaram R$ 0,45" quer dizer que, a cada real, 45 centavos voltaram em prêmios.' },
+      { titulo: 'Prêmios reais e estimados', texto: 'Quando a base tem o valor pago em cada concurso, o teste usa o prêmio real. Nos concursos sem esse dado, usa os valores médios de 14 e 15 pontos que estão em Opções avançadas.' },
       { titulo: 'O que esperar', texto: 'Os dois lados tendem a perder perto de metade do valor apostado: a loteria devolve em prêmios bem menos do que arrecada. A diferença entre os seus jogos e os aleatórios costuma ser pequena.' },
     ],
   },
@@ -139,11 +135,12 @@ export const AJUDAS = {
     titulo: 'Base de concursos',
     resumo: 'É o histórico de resultados usado nas estatísticas e nas simulações.',
     blocos: [
-      { titulo: 'Adicionar um sorteio', texto: 'Digite as 15 dezenas do resultado e toque em Add. O número do concurso é preenchido sozinho se você deixar em branco.' },
+      { titulo: 'Adicionar um sorteio', texto: 'Digite as 15 dezenas do resultado e toque em Adicionar. O número do concurso é preenchido sozinho se você deixar em branco.' },
       { titulo: 'Importante', texto: 'O que você adicionar aqui vale só enquanto a página estiver aberta. A base permanente é atualizada no servidor.' },
     ],
   },
   megasena: {
+    passos: 'megasena',
     titulo: 'Como funciona o bolão da Mega-Sena',
     resumo: 'O grupo informa as dezenas de cada pessoa e o valor de cada um; o sistema transforma o valor total em jogos diferentes.',
     blocos: [
@@ -151,7 +148,7 @@ export const AJUDAS = {
         titulo: 'Passo a passo',
         itens: [
           'Informe quantas pessoas participam e quanto cada uma contribui.',
-          'Preencha as 6 dezenas de cada pessoa (de 1 a 60), digitando, marcando na cartela ou colando uma lista.',
+          'Preencha as 6 dezenas de cada pessoa (de 1 a 60), digitando, marcando na cartela ou colando uma lista. Para só experimentar, toque em "Preencher exemplo".',
           'Toque em Gerar. Os jogos aparecem na tela Jogos.',
         ],
       },
@@ -193,6 +190,83 @@ export const AJUDAS = {
     blocos: [
       { titulo: 'Como é calculada', texto: 'O sistema marca, entre os 50.063.860 resultados possíveis, todos os que premiariam algum jogo do bolão, e conta. Não é estimativa.' },
       { titulo: 'Como ler', texto: '"1 em 85" significa que, em média, o bolão faria aquela pontuação uma vez a cada 85 concursos.' },
+    ],
+  },
+
+  premios: {
+    titulo: 'Prêmios de 14 e 15 pontos',
+    resumo: 'Valores usados para calcular quanto teria voltado no teste no histórico.',
+    blocos: [
+      { titulo: 'Por que informar', texto: 'Os prêmios de 11, 12 e 13 pontos são fixos (R$ 7, R$ 14 e R$ 35). Os de 14 e 15 variam a cada concurso, então o teste usa um valor médio quando não tem o valor real.' },
+      { titulo: 'O que colocar', texto: 'Deixe como está se não souber. Os valores padrão são médias recentes.' },
+    ],
+  },
+  pontuarSempre: {
+    titulo: 'Pontuar sempre',
+    resumo: 'Um conjunto fixo de jogos montado para que, em qualquer sorteio, pelo menos um deles faça 11 pontos.',
+    blocos: [
+      { titulo: 'Como funciona', texto: 'O conjunto foi conferido contra todos os 3.268.760 resultados possíveis da Lotofácil: não existe sorteio em que nenhum jogo faça 11 pontos ou mais.' },
+      { titulo: 'O que você informa', texto: 'Nada obrigatório. O número de jogos e o custo são fixos. Se quiser, marque dezenas preferidas: elas aparecem mais vezes, e a garantia continua a mesma.' },
+      { titulo: 'O que esperar', texto: 'Você sempre ganha pelo menos R$ 7, mas o conjunto custa bem mais que isso. É um jeito de nunca sair de mãos vazias, não de lucrar.' },
+      { titulo: 'Termo técnico', texto: 'Na matemática, isso é um "código de cobertura" que garante 11 acertos.' },
+    ],
+  },
+  objetivo: {
+    titulo: 'Premiar mais vezes ou buscar prêmios maiores',
+    resumo: 'Muda o critério usado para escolher entre jogos que têm a mesma chance de ganhar.',
+    blocos: [
+      {
+        titulo: 'As duas opções',
+        itens: [
+          'Premiar mais vezes: prioriza jogos diferentes entre si, para que algum faça 11 pontos ou mais no maior número de concursos.',
+          'Buscar prêmios maiores: prioriza jogos que pouca gente faz. A chance de ganhar é a mesma, mas, se sair 14 ou 15, você divide o prêmio com menos pessoas.',
+        ],
+      },
+      { titulo: 'O que esperar', texto: 'Nenhuma das duas muda a chance de cada jogo. Elas só mudam o tipo de resultado que você prefere.' },
+    ],
+  },
+  disputados: {
+    titulo: 'Jogos muito disputados',
+    resumo: 'Alguns jogos são feitos por muita gente: datas de aniversário, sequências, desenhos na cartela. Se um deles ganhar, o prêmio é dividido entre muitos.',
+    blocos: [
+      { titulo: 'A etiqueta', itens: ['Pouco disputado: poucos apostadores costumam fazer um jogo assim.', 'Comum: perto da média.', 'Muito disputado: parecido com os jogos mais feitos.'] },
+      { titulo: 'Evitar jogos que muita gente faz', texto: 'Com a chave ligada, o sistema troca jogos muito parecidos com os populares por outros com a mesma chance. A chance de ganhar não muda; muda com quantas pessoas você dividiria o prêmio.' },
+      { titulo: 'De onde vem a nota', texto: 'É uma estimativa de 0 a 100 baseada em padrões conhecidos dos apostadores, não em dados de apostas da Caixa.' },
+    ],
+  },
+  retornoMedio: {
+    titulo: 'Retorno médio',
+    resumo: 'Quanto volta em prêmios, em média, de cada real apostado, se você jogasse estes jogos por muitos e muitos concursos.',
+    blocos: [
+      { titulo: 'Como ler', texto: '"R$ 0,45 a cada R$ 1" significa que, no longo prazo, de cada real apostado voltariam 45 centavos. Os outros 55 ficam com a loteria (impostos, repasses e custos).' },
+      { titulo: 'O que esperar', texto: 'Fica abaixo de R$ 1 para qualquer combinação de jogos. Nenhuma estratégia faz a loteria dar lucro em média.' },
+    ],
+  },
+  evidencias: {
+    titulo: 'Dá para prever o resultado?',
+    resumo: 'Testamos, no histórico inteiro, regras populares de escolha de dezenas, sempre usando só os concursos anteriores a cada sorteio.',
+    blocos: [
+      { titulo: 'Como é o teste', texto: 'Para cada concurso, cada regra monta um jogo olhando apenas o passado e conta quantos pontos teria feito. Por puro acaso, um jogo faz em média 9 pontos.' },
+      { titulo: 'Como ler', texto: 'Se uma regra prevê alguma coisa, a média dela fica claramente acima de 9. "Igual ao acaso" quer dizer que a diferença é do tamanho que o acaso produz sozinho.' },
+      { titulo: 'As dezenas saem por igual?', texto: 'Também comparamos quantas vezes cada dezena saiu com o esperado de um sorteio honesto (teste qui-quadrado). Diferenças pequenas entre as dezenas são normais.' },
+      { titulo: 'Termos técnicos', texto: 'O "z" mede a distância da média da regra até 9 em unidades de acaso. Só valores acima de cerca de 2,7 seriam um sinal real depois de testar várias regras ao mesmo tempo.' },
+    ],
+  },
+  acumulado: {
+    titulo: 'Vale mais a pena hoje?',
+    resumo: 'Quando o prêmio acumula, cada jogo passa a valer mais em média. Esta conta mostra quanto volta, em média, de cada real.',
+    blocos: [
+      { titulo: 'O que você informa', texto: 'O prêmio estimado do próximo concurso, que a Caixa divulga no site e nas lotéricas.' },
+      { titulo: 'Como ler', texto: '"R$ 0,60 a cada R$ 1" quer dizer que, em média, voltam 60 centavos de cada real apostado. O ponto de equilíbrio é o prêmio a partir do qual voltaria R$ 1.' },
+      { titulo: 'O que esperar', texto: 'É uma estimativa: com prêmio alto, mais gente joga e o prêmio pode ser dividido. Mesmo acima do ponto de equilíbrio, a chance de sena continua 1 em 50 milhões por jogo.' },
+    ],
+  },
+  bolaoDisputa: {
+    titulo: 'Jogos muito disputados',
+    resumo: 'Na Mega-Sena, muita gente joga datas (dezenas até 31) e sequências. Se um desses jogos ganhar, o prêmio é dividido entre muitos.',
+    blocos: [
+      { titulo: 'A etiqueta', itens: ['Pouco disputado: poucos apostadores costumam fazer um jogo assim.', 'Comum: perto da média.', 'Muito disputado: parecido com os jogos mais feitos.'] },
+      { titulo: 'O que esperar', texto: 'A chance de ganhar é a mesma. A etiqueta só indica se, ganhando, o prêmio tende a ser dividido com mais ou menos gente.' },
     ],
   },
 };

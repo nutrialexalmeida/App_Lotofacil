@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const chave = (modulo) => 'passos-vistos-' + modulo;
 function jaViu(modulo) {
@@ -9,10 +9,30 @@ function jaViu(modulo) {
   }
 }
 
+/** Reabre o passo a passo de um módulo (usado pelo botão dentro da ajuda "Como funciona"). */
+export function mostrarPassos(modulo) {
+  try {
+    localStorage.removeItem(chave(modulo));
+  } catch {
+    // sem armazenamento: só mostra de novo nesta visita
+  }
+  window.dispatchEvent(new CustomEvent('mostrar-passos', { detail: modulo }));
+}
+
 // Mini passo a passo da primeira visita a um módulo. Some ao tocar em "Entendi" (fica guardado
-// no aparelho); os mesmos passos continuam no botão "Como funciona" da tela.
+// no aparelho) e volta pelo botão "Mostrar o passo a passo" da ajuda "Como funciona".
 export default function PrimeirosPassos({ modulo, passos }) {
   const [visivel, setVisivel] = useState(() => !jaViu(modulo));
+  useEffect(() => {
+    const aoPedir = (e) => {
+      if (e.detail === modulo) {
+        setVisivel(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('mostrar-passos', aoPedir);
+    return () => window.removeEventListener('mostrar-passos', aoPedir);
+  }, [modulo]);
   if (!visivel) return null;
   const fechar = () => {
     try {
@@ -24,7 +44,7 @@ export default function PrimeirosPassos({ modulo, passos }) {
   };
   return (
     <section className="panel primeiros noprint" aria-label="Primeiros passos">
-      <h2>É a sua primeira vez aqui?</h2>
+      <h2>Primeira vez aqui? É assim:</h2>
       <ol className="primeiros-lista">
         {passos.map((p, i) => (
           <li key={i}>

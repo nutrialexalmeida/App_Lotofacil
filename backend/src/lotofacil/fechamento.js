@@ -26,7 +26,7 @@ function contarBits(linha, mascaraLivre, W) {
 }
 
 export function gerarFechamento(pool, B, g, t, mascaraFixas = 0, opcoes = {}) {
-  const { rng = criarRng(), tempoMs = 1500 } = opcoes;
+  const { rng = criarRng(), tempoMs = 1500, espalhar = {} } = opcoes;
   const inicio = Date.now();
   const k = 15 - popcount(mascaraFixas);
   const livres = pool.filter((n) => !(mascaraFixas & (1 << (n - 1))));
@@ -201,7 +201,7 @@ export function gerarFechamento(pool, B, g, t, mascaraFixas = 0, opcoes = {}) {
 
   const usados = escolhidos.length;
   const jogos = escolhidos.map((e) => e.m);
-  if (jogos.length < B) jogos.push(...gerarEspalhados(pool, B - jogos.length, mascaraFixas, { rng, iniciais: jogos, tempoMs: 300 }));
+  if (jogos.length < B) jogos.push(...gerarEspalhados(pool, B - jogos.length, mascaraFixas, { ...espalhar, rng, iniciais: jogos, tempoMs: 300 }));
 
   return {
     jogos,

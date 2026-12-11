@@ -10,7 +10,7 @@ import { comb, popcount, amostrar, enumerar } from '../comum/combinatoria.js';
 import { criarRng } from '../comum/aleatorio.js';
 
 /** Peso de cada faixa de pontos no desperdício (13 e 14 pesam mais: são o alvo do app). */
-const PESOS = { 11: 1, 12: 2, 13: 4, 14: 40 };
+export const PESOS = { 11: 1, 12: 2, 13: 4, 14: 40 };
 
 /** Resultados que dois jogos com `v` dezenas em comum premiam ao mesmo tempo com >= q pontos. */
 function resultadosEmComum(v, q) {
@@ -30,25 +30,39 @@ function resultadosEmComum(v, q) {
   return total;
 }
 
-/** DESPERDICIO[v] = custo de ter dois jogos com v dezenas em comum (v de 5 a 15). */
-export const DESPERDICIO = (() => {
+/** Tabela de desperdício para pesos por faixa: t[v] = custo de dois jogos com v dezenas em comum. */
+export function tabelaDesperdicio(pesos = PESOS) {
   const t = new Float64Array(16);
   for (let v = 5; v <= 15; v++) {
     for (const q of [11, 12, 13, 14]) {
       let cobre = 0;
       for (let s = q; s <= 15; s++) cobre += comb(15, s) * comb(10, 15 - s);
-      t[v] += (PESOS[q] * resultadosEmComum(v, q)) / cobre;
+      t[v] += ((pesos[q] || 0) * resultadosEmComum(v, q)) / cobre;
     }
   }
   return t;
-})();
+}
+
+/** DESPERDICIO[v] = custo de ter dois jogos com v dezenas em comum (v de 5 a 15). */
+export const DESPERDICIO = tabelaDesperdicio(PESOS);
+
+/**
+ * Pesos do objetivo "valor": proporcionais aos prêmios de cada faixa (11 = 1), para que o
+ * desperdício meça reais pagos em dobro em vez de chances repetidas.
+ */
+export function pesosPorValor(premios) {
+  const base = premios[11] || 7;
+  return { 11: 1, 12: (premios[12] || 14) / base, 13: (premios[13] || 35) / base, 14: (premios[14] || 1500) / base };
+}
 
 /**
  * Gera até `quantidade` jogos distintos de 15 dezenas dentro do `pool`, todos contendo as fixas.
  * `iniciais` são jogos já escolhidos (ex.: os de um fechamento) que os novos devem evitar repetir.
+ * Opcionais: `desperdicio` (tabela de tabelaDesperdicio, padrão DESPERDICIO) e `penalidade`
+ * (função máscara -> custo extra somado ao desperdício de cada candidato, ex.: popularidade).
  */
 export function gerarEspalhados(pool, quantidade, mascaraFixas = 0, opcoes = {}) {
-  const { rng = criarRng(), iniciais = [], tempoMs = 1500 } = opcoes;
+  const { rng = criarRng(), iniciais = [], tempoMs = 1500, desperdicio = DESPERDICIO, penalidade = null } = opcoes;
   const k = 15 - popcount(mascaraFixas);
   const livres = pool.filter((n) => !(mascaraFixas & (1 << (n - 1))));
   if (k <= 0) return iniciais.length ? [] : [mascaraFixas];
@@ -64,18 +78,20 @@ export function gerarEspalhados(pool, quantidade, mascaraFixas = 0, opcoes = {})
   const G = Math.min(quantidade, S);
   if (G <= 0) return [];
   const custo = new Float64Array(S); // desperdício de cada candidato contra os já escolhidos
+  const extra = new Float64Array(S); // penalidade fixa de cada candidato (0 sem penalidade)
+  if (penalidade) for (let c = 0; c < S; c++) extra[c] = penalidade(cand[c]);
   const usado = new Uint8Array(S);
   const escolhidos = [];
 
   const somar = (m, sinal, pular) => {
-    for (let c = 0; c < S; c++) if (c !== pular) custo[c] += sinal * DESPERDICIO[popcount(cand[c] & m)];
+    for (let c = 0; c < S; c++) if (c !== pular) custo[c] += sinal * desperdicio[popcount(cand[c] & m)];
   };
   const melhorLivre = () => {
     let melhor = -1;
     let menor = Infinity;
     for (let c = 0; c < S; c++)
-      if (!usado[c] && custo[c] < menor) {
-        menor = custo[c];
+      if (!usado[c] && custo[c] + extra[c] < menor) {
+        menor = custo[c] + extra[c];
         melhor = c;
       }
     return melhor;
@@ -98,7 +114,7 @@ export function gerarEspalhados(pool, quantidade, mascaraFixas = 0, opcoes = {})
       somar(cand[atual], -1, atual);
       usado[atual] = 0;
       const novo = melhorLivre();
-      const fica = custo[novo] < custo[atual] - 1e-12 ? novo : atual;
+      const fica = custo[novo] + extra[novo] < custo[atual] + extra[atual] - 1e-12 ? novo : atual;
       if (fica !== atual) trocas++;
       usado[fica] = 1;
       escolhidos[i] = fica;

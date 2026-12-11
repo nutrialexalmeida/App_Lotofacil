@@ -1,3 +1,5 @@
+import Ajuda from '../../componentes/Ajuda.jsx';
+import Secao from '../../componentes/Secao.jsx';
 import { BRL, NUM } from '../../lib/formatos.js';
 
 const COMBINACOES = { 6: 1, 7: 7, 8: 28, 9: 84, 10: 210 };
@@ -5,7 +7,12 @@ const COMBINACOES = { 6: 1, 7: 7, 8: 28, 9: 84, 10: 210 };
 // Tela "Guia": como o bolão é calculado.
 export default function TelaGuia({ preco }) {
   return (
-    <>
+    <div className="pilha">
+      <div className="titulo-tela">
+        <h1>Guia da Mega-Sena</h1>
+        <p>Como o bolão é montado e o que nenhuma escolha de dezenas muda.</p>
+        <Ajuda topico="megasena" rotulo="Como funciona?" />
+      </div>
       <div className="panel">
         <h2>Como o bolão é montado</h2>
         <ol className="passos">
@@ -28,8 +35,7 @@ export default function TelaGuia({ preco }) {
           </li>
         </ol>
       </div>
-      <div className="panel">
-        <h2>Por que jogos simples</h2>
+      <Secao titulo="Por que jogos simples" abertaNoComputador>
         <p className="desc">
           Na Mega-Sena, uma aposta com mais dezenas custa exatamente o preço de todos os jogos de 6 dezenas que ela
           contém. O custo por combinação é sempre o mesmo, então jogos simples dão a mesma quantidade de combinações com
@@ -55,7 +61,7 @@ export default function TelaGuia({ preco }) {
             </tbody>
           </table>
         </div>
-      </div>
+      </Secao>
       <div className="panel">
         <h2>O que não muda</h2>
         <ul className="passos">
@@ -65,6 +71,6 @@ export default function TelaGuia({ preco }) {
           <li>Confira o preço do jogo simples antes de apostar: ele pode ser ajustado na tela do bolão.</li>
         </ul>
       </div>
-    </>
+    </div>
   );
 }

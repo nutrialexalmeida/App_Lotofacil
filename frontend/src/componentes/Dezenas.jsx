@@ -1,6 +1,6 @@
 import { DZ } from '../lib/formatos.js';
 
-// Linha de dezenas em "bolinhas". `destaque` recebe as dezenas que ficam em dourado.
+// Linha de dezenas em "bolinhas". `destaque` recebe as dezenas que ficam em amarelo.
 export default function Dezenas({ lista, destaque }) {
   return (
     <span className="dezenas">

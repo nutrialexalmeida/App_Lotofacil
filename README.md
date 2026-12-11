@@ -2,8 +2,14 @@
 
 Aplicativo web, pensado para celular, com dois módulos:
 
-- **Lotofácil** — você informa o orçamento e recebe os jogos de 15 dezenas mais bem distribuídos (espalhados ou em fechamento com garantia), com conferência no histórico, as 15 dezenas que mais saíram e as combinações de 13, 14 e 15 dezenas que se repetiram.
-- **Mega-Sena** — criador de bolão: participantes, valor por pessoa e as 6 dezenas de cada um. O sistema usa o valor inteiro em jogos diferentes, e as dezenas escolhidas por mais gente entram em mais jogos.
+- **Lotofácil** — três jeitos de jogar, cada um com subopções:
+  - **Espalhar**: jogos diferentes entre si para premiar em mais concursos (premiar mais vezes, buscar prêmios maiores ou jogo rápido).
+  - **Fechamento**: garantia de pontos dentro de um grupo de dezenas (14 se acertar 15, 13 se acertar 15 etc.).
+  - **Pontuar sempre**: 48 jogos que garantem 11 pontos em qualquer um dos 3.268.760 resultados.
+  - Consultas: dezenas que mais saíram, combinações de 13/14/15 repetidas, teste "Dá para prever?" e base de concursos.
+- **Mega-Sena** — criador de bolão: participantes, valor por pessoa e as 6 dezenas de cada um. O sistema usa o valor inteiro em jogos diferentes, e as dezenas escolhidas por mais gente entram em mais jogos. Inclui o cálculo "Vale mais a pena hoje?" a partir do prêmio estimado.
+
+Os jogos recebem uma nota de "disputa" (quanto se parecem com apostas comuns, como datas e sequências). Evitar jogos disputados não muda a chance de ganhar; reduz com quantos o prêmio seria dividido.
 
 > Nenhuma estratégia muda a probabilidade do sorteio. O app organiza melhor o dinheiro apostado; ele não aumenta a chance de ganhar.
 
@@ -62,8 +68,11 @@ O projeto está ligado à Vercel: cada envio para `main` publica a versão de pr
 | `POST /api/lotofacil/estatisticas` | As 15 dezenas mais sorteadas e as combinações de 13/14/15 repetidas |
 | `POST /api/lotofacil/otimizar` | Gera os jogos, a matriz de garantia e a conferência no histórico |
 | `POST /api/lotofacil/backtest` | Simula os jogos no histórico e compara com jogos aleatórios |
+| `POST /api/lotofacil/pontuar-sempre` | Conjunto que garante 11 pontos em qualquer resultado |
+| `POST /api/lotofacil/evidencias` | Testa regras de previsão no histórico contra o acaso |
 | `GET /api/megasena/config` | Preço do jogo e limites |
 | `POST /api/megasena/bolao` | Monta os jogos do bolão |
+| `POST /api/megasena/acumulado` | Retorno médio por real conforme o prêmio estimado |
 
 ## Atualizar a base da Lotofácil
 

@@ -1,0 +1,15 @@
+{
+  "name": "loterias-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Motores de cálculo e API do otimizador de loterias",
+  "scripts": {
+    "start": "node servidor.js",
+    "dev": "node --watch servidor.js",
+    "test": "node --test testes/*.test.js",
+    "atualizar-base": "node scripts/atualizar-base.mjs",
+    "importar-resultados": "node scripts/importar-resultados.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -307,3 +307,28 @@ dialog.ajuda::backdrop{background:rgba(8,6,14,.72);}
   .numero-k,.numero-d,.desc{color:#333;}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+
+/* ---------- primeiros passos, etiquetas e chave liga/desliga ---------- */
+.primeiros{background:var(--acento-fundo);}
+.primeiros-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--e2);font-size:var(--f-p);}
+.primeiros-lista li{display:flex;align-items:center;gap:var(--e3);}
+.primeiros .passo-n{background:var(--bg);}
+.primeiros .btn.ghost{background:var(--bg);align-self:flex-start;}
+.disputa{margin-left:auto;}
+.disputa.pouco{color:var(--ok);}
+.disputa.muito{background:#3A3220;color:var(--alerta);}
+.chave{display:flex;align-items:center;gap:var(--e3);min-height:var(--toque);}
+.chave-area{flex:1;display:flex;align-items:center;gap:var(--e3);cursor:pointer;min-height:var(--toque);}
+.chave-area input{position:absolute;opacity:0;width:1px;height:1px;}
+.chave-trilho{flex:0 0 46px;width:46px;height:28px;border-radius:999px;background:var(--linha);position:relative;transition:background .15s;}
+.chave-trilho::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:999px;background:#fff;transition:transform .15s;}
+.chave-area input:checked+.chave-trilho{background:var(--acento-forte);}
+.chave-area input:checked+.chave-trilho::after{transform:translateX(18px);}
+.chave-area input:focus-visible+.chave-trilho{outline:2px solid var(--acento);outline-offset:2px;}
+.chave-texto{display:flex;flex-direction:column;}
+.chave-texto span{font-size:var(--f-p);color:var(--suave);}
+.subtitulo{font-size:var(--f-p);color:var(--suave);font-weight:650;display:flex;align-items:center;justify-content:space-between;margin-bottom:calc(-1 * var(--e2));}
+.modos.dois{grid-template-columns:1fr 1fr;}
+.leitura{font-size:var(--f-m);}
+.vazio{align-items:flex-start;}
+@media (max-width:760px){.modos.dois{grid-template-columns:1fr;}}

@@ -1,450 +1,291 @@
 import Ajuda from '../../componentes/Ajuda.jsx';
+import Secao from '../../componentes/Secao.jsx';
+import Numeros from '../../componentes/Numeros.jsx';
+import Dezenas from '../../componentes/Dezenas.jsx';
+import Disputa from '../../componentes/Disputa.jsx';
+import Grafico from '../../componentes/Grafico.jsx';
 import { BASE } from '../../lib/probabilidade.js';
-import { BRL, NUM, PCT } from '../../lib/formatos.js';
-import Chart from '../../componentes/Grafico.jsx';
+import { BRL, DEC, DZ, NUM, PCT } from '../../lib/formatos.js';
 import { maskToNums } from '../../lib/mascaras.js';
 
-// Aba 2: jogos gerados, matriz de garantia e backtest.
-export default function AbaJogos({
-  bt,
-  busy,
-  copyAll,
-  exportTickets,
-  matrix,
-  periodLen,
-  poolNums,
-  result,
-  runBacktest,
-}) {
+const umACada = (taxa) => (taxa > 0 ? '1 a cada ' + NUM(Math.round(1 / taxa)) : 'nenhuma vez');
+
+/** "cerca de 78 de cada 100 concursos", sem arredondar para 0 ou 100 quando não é. */
+function emCada100(fracao) {
+  if (fracao >= 1) return 'todos os concursos';
+  const n = Math.round(fracao * 100);
+  if (n >= 100) return 'quase todos os concursos';
+  if (n < 1) return 'menos de 1 de cada 100 concursos';
+  return `cerca de ${n} de cada 100 concursos`;
+}
+
+// Tela "Jogos": resumo em três números, a lista de jogos e, recolhidos, os detalhes
+// (histórico, matriz de garantia e teste no histórico com gráfico).
+export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, periodLen, poolSize, result, runBacktest, optimize, irParaMontar }) {
+  if (!result)
+    return (
+      <div className="panel vazio">
+        <h2>Você ainda não gerou jogos</h2>
+        <p className="desc">Na tela Montar, diga quanto quer gastar e toque em Gerar. Os jogos aparecem aqui.</p>
+        <button type="button" className="btn" onClick={irParaMontar}>
+          Ir para Montar
+        </button>
+      </div>
+    );
+
+  const n = result.tickets.length;
+  const jogos = result.tickets.map(maskToNums);
+  const fixas = result.F > 0 ? new Set(maskToNums(result.fixedMask)) : null;
+  const hr = result.hr;
+  const sempre = result.strategy === 'always';
+  const distintos = new Set(result.tickets).size;
+  const texto = jogos.map((j, i) => DZ(i + 1) + ': ' + j.map(DZ).join(' ')).join('\n');
+
+  // chance de premiar (11 pontos ou mais) em um concurso: a que a API calcula, ou a taxa do histórico
+  const chance = result.chance
+    ? { fracao: result.chance.fracao, detalhe: sempre ? 'garantida' : result.chance.exata ? 'exata' : 'estimada' }
+    : hr
+      ? { fracao: hr.rateAny, detalhe: 'no histórico' }
+      : null;
+
+  let modo;
+  if (sempre) modo = `Pontuar sempre: pelo menos ${result.target.g} pontos em qualquer sorteio.`;
+  else if (result.strategy === 'spread') modo = `Jogos espalhados em ${poolSize} dezenas${distintos === n ? ', todos diferentes' : ''}.`;
+  else
+    modo = `Fechamento: garante ${result.target.g} pontos se ${result.target.t} das ${poolSize} dezenas do grupo saírem (acontece em ${PCT(result.target.prob)} dos concursos).`;
+
   return (
-    <div>
-      {!result ? (
-        <div className="panel">
-          <div className="note">
-            {'Vá em '} <b>Montar</b>
-            {' e gere os jogos primeiro.'}
+    <div className="pilha">
+      <section className="panel">
+        <Numeros
+          itens={[
+            { rotulo: 'Jogos', valor: NUM(n) },
+            { rotulo: 'Custo', valor: BRL(n * BASE), detalhe: 'por concurso' },
+            { rotulo: 'Chance de premiar', valor: chance ? PCT(chance.fracao) : '—', detalhe: chance ? chance.detalhe : '', tom: 'acc' },
+          ]}
+        />
+        {chance && (
+          <p className="leitura">
+            Com {n === 1 ? 'este jogo' : `estes ${NUM(n)} jogos`}, você faz 11 pontos ou mais em <b>{emCada100(chance.fracao)}</b>.
+          </p>
+        )}
+        <p className="desc">{modo}</p>
+        {result.retorno && (
+          <p className="desc num">
+            <b>Retorno médio: {BRL(result.retorno.porRealApostado)} a cada R$ 1 apostado.</b> {result.leitura}
+            <Ajuda topico="retornoMedio" />
+          </p>
+        )}
+        {!result.retorno && result.leitura && <p className="desc">{result.leitura}</p>}
+        {sempre && result.sempre && (
+          <div className="note warn">
+            {result.sempre.observacao ||
+              `A garantia é de ${result.sempre.minimo} pontos (${BRL(result.sempre.premioMinimo)}) em todo concurso, mas o conjunto custa mais do que isso.`}
+            {result.sempre.conferidos ? ` Conferido contra os ${NUM(result.sempre.conferidos)} resultados possíveis.` : ''}
           </div>
+        )}
+      </section>
+
+      {n < result.B && (
+        <div className="note warn">
+          Você pediu {result.B} jogos, mas só existem <b>{n}</b> diferentes com este grupo de dezenas e estas fixas. Para ter mais, aumente o grupo ou tire fixas em Montar → Opções
+          avançadas.
         </div>
-      ) : (
-        <>
-          <div className="grid3" style={{ marginBottom: 16 }}>
-            <div className="stat">
-              <div className="k">{result.strategy === 'spread' ? 'Estratégia' : 'Garantia obtida'}</div>
-              {result.strategy === 'spread' ? (
-                <>
-                  <div className="v acc" style={{ fontSize: 18 }}>
-                    Máx. acertos
-                  </div>
-                  <div
-                    className="k"
-                    style={{
-                      marginTop: 4,
-                      textTransform: 'none',
-                    }}
-                  >
-                    {'espalhado sobre '}
-                    {poolNums.length}
-                    {' dezenas (mín. sobreposição)'}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className={'v ' + (result.target.g >= 14 ? 'pos' : result.target.g >= 12 ? 'gld' : '')}>
-                    {result.target.g}
-                    {' pts'}
-                  </div>
-                  <div
-                    className="k"
-                    style={{
-                      marginTop: 4,
-                      textTransform: 'none',
-                    }}
-                  >
-                    {'se acertar '}
-                    {result.target.t}
-                    {' das '}
-                    {poolNums.length}
-                    {' — dispara ~'}
-                    {PCT(result.target.prob)}
-                    {' dos concursos'}
-                    {result.fullCovered ? ' · cobertura 100%' : ''}
-                  </div>
-                </>
-              )}
+      )}
+      {result.coverage != null && !result.fullCovered && (
+        <div className="note warn">
+          A garantia de {result.target.g} pontos ficou {PCT(result.coverage)} fechada. Para fechar por inteiro, aumente o valor ou diminua o grupo de dezenas. A garantia real está em
+          "Matriz de garantia", mais abaixo.
+        </div>
+      )}
+      {result.heur && <div className="note warn">Grupo grande: os jogos foram espalhados por aproximação. A garantia real está em "Matriz de garantia".</div>}
+      {result.F > 0 && (
+        <div className="note warn">
+          Com dezenas fixas, os números do histórico tendem a parecer melhores do que serão: se as fixas foram escolhidas olhando o passado, parte do resultado é coincidência.
+        </div>
+      )}
+
+      <section className="panel">
+        <h2>
+          {n === 1 ? 'Seu jogo' : `Seus ${NUM(n)} jogos`}
+          {result.popularidade ? <Ajuda topico="disputados" /> : null}
+        </h2>
+        {fixas && <p className="desc">Em dourado, as dezenas fixas.</p>}
+        <div className="acoes noprint">
+          <button type="button" className="btn" onClick={copyAll}>
+            Copiar
+          </button>
+          <button type="button" className="btn ghost" onClick={exportTickets}>
+            Baixar
+          </button>
+          <button type="button" className="btn ghost" onClick={() => window.print()}>
+            Imprimir
+          </button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={optimize}>
+            {busy ? 'Gerando…' : 'Gerar outros'}
+          </button>
+        </div>
+        <div>
+          {jogos.map((j, i) => (
+            <div key={i} className="jogo quinze">
+              <span className="idx">{DZ(i + 1)}</span>
+              <Dezenas lista={j} destaque={fixas} />
+              {result.popularidade ? <Disputa nota={result.popularidade[i]} /> : null}
             </div>
-            <div className="stat">
-              <div className="k">Jogos gerados</div>
-              <div className="v">
-                {result.tickets.length}{' '}
-                <span
-                  style={{
-                    fontSize: 14,
-                    color: 'var(--muted)',
-                  }}
-                >
-                  {' / '}
-                  {result.B}
-                </span>
-              </div>
-              <div
-                className="k"
-                style={{
-                  marginTop: 4,
-                  textTransform: 'none',
-                }}
-              >
-                {result.strategy === 'spread'
-                  ? new Set(result.tickets).size === result.tickets.length
-                    ? 'todos distintos ✓'
-                    : new Set(result.tickets).size + ' distintos'
-                  : result.used + ' bastam p/ a garantia'}
-              </div>
-            </div>
-            <div className="stat">
-              <div className="k">Custo/concurso</div> <div className="v sm">{BRL(result.tickets.length * BASE)}</div>
-            </div>
-          </div>
-          {result.hr && (
-            <div className="grid3" style={{ marginBottom: 16 }}>
-              <div className="stat">
-                <div className="k">Concursos com ≥12 pts</div> <div className="v sm acc">{PCT(result.hr.rate12)}</div>
-                <div
-                  className="k"
-                  style={{
-                    marginTop: 3,
-                    textTransform: 'none',
-                  }}
-                >
-                  esperado no histórico
-                </div>
-              </div>
-              <div className="stat">
-                <div className="k">Concursos com ≥13 pts</div> <div className="v sm gld">{PCT(result.hr.rate13)}</div>
-                <div
-                  className="k"
-                  style={{
-                    marginTop: 3,
-                    textTransform: 'none',
-                  }}
-                >
-                  {'≈ 1 a cada '}
-                  {result.hr.rate13 > 0 ? Math.round(1 / result.hr.rate13) : '∞'}
-                </div>
-              </div>
-              <div className="stat">
-                <div className="k">Concursos com ≥14 pts</div> <div className="v sm">{PCT(result.hr.rate14)}</div>
-                <div
-                  className="k"
-                  style={{
-                    marginTop: 3,
-                    textTransform: 'none',
-                  }}
-                >
-                  {'≈ 1 a cada '}
-                  {result.hr.rate14 > 0 ? NUM(Math.round(1 / result.hr.rate14)) : '—'}
-                </div>
-              </div>
-            </div>
-          )}
-          {result.F > 0 && (
-            <div className="note warn" style={{ marginBottom: 16 }}>
-              {
-                'Com fixas, a taxa acima vale só para ESTE histórico. Se você escolheu as fixas pela frequência passada, parte do ganho é viés de seleção (overfitting) e regride fora da amostra — e o ≥11 cai porque há menos espalhamento. O espalhamento '
-              }
-              <b>puro</b>
-              {' (sem fixas) é o mais robusto pra maximizar acertos.'}
-            </div>
-          )}
-          {result.hr && (
-            <div className="panel">
-              <h2>Teríamos vencido em concursos anteriores?<Ajuda topico="historico" /></h2>
-              <p className="desc">
-                {'Estes '}
-                {result.tickets.length}
-                {' jogos rodados contra os '}
-                {NUM(result.hr.n)}
-                {' concursos da base. Vitória relevante = '} <b>≥13 pontos</b>
-                {' (13 = R$35, 14 e 15 = prêmios maiores).'}
-              </p>
-              <div className="grid3" style={{ marginBottom: 12 }}>
-                <div className="stat">
-                  <div className="k">Concursos com 13 pts</div>
-                  <div className="v gld">{result.hr.wins.filter((w) => w.pts === 13).length}</div>
-                </div>
-                <div className="stat">
-                  <div className="k">Com 14 pts</div>
-                  <div className="v pos">{result.hr.wins.filter((w) => w.pts === 14).length}</div>
-                </div>
-                <div className="stat">
-                  <div className="k">Com 15 pts</div>
-                  <div className="v pos">{result.hr.wins.filter((w) => w.pts === 15).length}</div>
-                </div>
-              </div>
-              {result.hr.wins.length === 0 ? (
-                <div className="note">
-                  {
-                    'Nenhum ≥13 nesta base com este conjunto — é o esperado: cada jogo acerta ≥13 ~1 vez a cada ~670 concursos, e mesmo com '
-                  }
-                  {result.tickets.length}
-                  {' jogos a base tem '}
-                  {NUM(result.hr.n)}.
-                </div>
-              ) : (
-                <>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Concurso</th> <th>Melhor pontuação</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.hr.wins.slice(0, 15).map((w, i) => (
-                        <tr key={i}>
-                          <td>{w.c}</td>
-                          <td className={w.pts >= 14 ? 'pos' : 'gld'} style={{ fontWeight: 700 }}>
-                            {w.pts}
-                            {' pts'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {result.hr.wins.length > 15 && (
-                    <div className="note" style={{ marginTop: 8 }}>
-                      {'… e mais '}
-                      {result.hr.wins.length - 15}
-                      {' concurso(s) com ≥13.'}
-                    </div>
-                  )}
-                </>
-              )}
-              <div className="note warn" style={{ marginTop: 10 }}>
-                {'Ter “vencido” no passado '} <b>não</b>
-                {
-                  ' prevê o futuro — cada sorteio é independente. Isto mede o desempenho histórico do conjunto, não promessa de prêmio.'
-                }
-              </div>
-            </div>
-          )}
-          {result.tickets.length < result.B && (
-            <div className="note warn" style={{ marginBottom: 12 }}>
-              {'Só existem '} <b>{result.tickets.length}</b>
-              {' jogos distintos possíveis com este pool/fixas — você pediu '}
-              {result.B}. Aumente o tamanho do pool (ou reduza as fixas) para gerar mais sequências.
-            </div>
-          )}
-          {result.coverage != null && !result.fullCovered && (
-            <div className="note warn" style={{ marginBottom: 12 }}>
-              {'Cobertura parcial de '}
-              {PCT(result.coverage)}
-              {' no alvo '}
-              {result.target.g}-se-{result.target.t}. Para garantia total, aumente os jogos ou reduza o pool. Garantia
-              mínima real abaixo.
-            </div>
-          )}
-          {result.heur && (
-            <div className="note warn" style={{ marginBottom: 12 }}>
-              Pool grande — usei heurística de espalhamento. Garantia mínima verificada abaixo.
-            </div>
-          )}
-          <div className="grid2">
-            <div className="panel">
-              <div
-                className="row noprint"
-                style={{
-                  justifyContent: 'space-between',
-                  marginBottom: 10,
-                }}
-              >
-                <h2 style={{ margin: 0 }}>
-                  {'Os '}
-                  {result.tickets.length}
-                  {' jogos'}
-                  {result.F > 0 ? ` · ${result.F} fixa(s)` : ''}
-                </h2>
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: 8,
-                  }}
-                >
-                  <button className="btn ghost" onClick={() => window.print()}>
-                    Imprimir
-                  </button>
-                  <button className="btn ghost" onClick={exportTickets}>
-                    Exportar CSV
-                  </button>
-                </div>
-              </div>
-              {result.F > 0 && (
-                <div className="note" style={{ marginBottom: 8 }}>
-                  {'Em '} <b className="gld">dourado</b>
-                  {', as '}
-                  {result.F}
-                  {' fixas (em todos os jogos). Pronto pra transferir pra cartela.'}
-                </div>
-              )}
-              <div>
-                {result.tickets.map((t, i) => (
-                  <div key={i} className="jogo">
-                    <span className="idx">{String(i + 1).padStart(2, '0')}</span>
-                    {maskToNums(t).map((n) => {
-                      const fx = result.fixedMask && result.fixedMask & (1 << (n - 1));
-                      return (
-                        <span key={n} className={'dz' + (fx ? ' fix' : '')}>
-                          {String(n).padStart(2, '0')}
-                        </span>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-              <hr className="hr" />
-              <div
-                className="row noprint"
-                style={{
-                  justifyContent: 'space-between',
-                  marginBottom: 6,
-                }}
-              >
-                <label className="fld" style={{ margin: 0 }}>
-                  {'Todas as '}
-                  {result.tickets.length}
-                  {' sequências (texto)'}
-                </label>
-                <button className="btn ghost" onClick={copyAll}>
-                  Copiar todas
-                </button>
-              </div>
-              <textarea
-                readOnly={true}
-                rows="6"
-                value={result.tickets
-                  .map(
-                    (t, i) =>
-                      String(i + 1).padStart(2, '0') +
-                      ': ' +
-                      maskToNums(t)
-                        .map((n) => String(n).padStart(2, '0'))
-                        .join(' '),
-                  )
-                  .join('\n')}
-              />
-            </div>
-            <div className="panel">
-              <h2>Matriz de garantia verificada<Ajuda topico="matriz" /></h2>
-              <p className="desc">
-                {'Pontuação mínima garantida conforme quantas das suas '}
-                {poolNums.length}
-                {' dezenas saem.'}
-              </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>
-                      {'Acertou j das '}
-                      {poolNums.length}
-                    </th>
-                    <th>Garante ≥</th> <th>P(ocorrer)</th> <th>Melhor caso</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matrix
-                    .slice()
-                    .reverse()
-                    .filter((r) => r.prob > 1e-7 || r.j >= poolNums.length - 3)
-                    .map((r) => (
-                      <tr key={r.j}>
-                        <td>{r.j}</td>
-                        <td
-                          style={{ fontWeight: 700 }}
-                          className={r.minScore >= 14 ? 'pos' : r.minScore >= 12 ? 'gld' : ''}
-                        >
-                          {r.minScore}
-                          {' pts'}
-                          {r.sampled ? '*' : ''}
-                        </td>
-                        <td style={{ color: 'var(--muted)' }}>{r.prob < 0.001 ? '<0,1%' : PCT(r.prob)}</td>
-                        <td style={{ color: 'var(--muted)' }}>
-                          {r.best}
-                          {' pts'}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-              <hr className="hr" />
-              <button className="btn noprint" disabled={busy} onClick={runBacktest}>
-                {busy ? 'Rodando…' : 'Rodar backtest no histórico (' + NUM(periodLen) + ' concursos)'}
-              </button>
-            </div>
-          </div>
-          {bt && (
-            <>
-              <div className="panel">
-                <h2>
-                  {'Backtest: seu fechamento vs. '}
-                  {result.tickets.length}
-                  {' jogos aleatórios'}
-                </h2>
-                <p className="desc">
-                  {'Mesma quantidade de jogos, no mesmo histórico. Mostra que otimizar melhora a '}{' '}
-                  <b>consistência das faixas baixas</b>
-                  {' — mas o resultado financeiro continua negativo nos dois.'}
-                </p>
+          ))}
+        </div>
+      </section>
+
+      <Secao titulo="Jogos em texto" extra="para copiar à mão">
+        <textarea readOnly rows={Math.min(12, n + 1)} value={texto} aria-label="Jogos em texto" />
+      </Secao>
+
+      {hr && (
+        <Secao titulo="Como teriam ido no passado" ajuda="historico" abertaNoComputador>
+          <p className="desc">
+            Estes jogos repetidos nos {NUM(hr.n)} concursos já realizados. A porcentagem é a parte dos concursos em que pelo menos um jogo chegou àquela pontuação.
+          </p>
+          <Numeros
+            itens={[12, 13, 14].map((q) => ({
+              rotulo: `${q} pontos ou mais`,
+              valor: PCT(hr['rate' + q]),
+              detalhe: umACada(hr['rate' + q]),
+            }))}
+          />
+          {(() => {
+            const maiores = hr.wins.filter((w) => w.pts >= 13);
+            if (!maiores.length) return <p className="desc">Nenhum concurso com 13 pontos ou mais. É o esperado para poucos jogos: cada jogo faz 13+ cerca de 1 vez a cada 670 concursos.</p>;
+            return (
+              <details className="mais">
+                <summary>
+                  Ver os {NUM(maiores.length)} concursos com 13 pontos ou mais ({[13, 14, 15].map((q) => `${maiores.filter((w) => w.pts === q).length}× ${q}`).join(' · ')})
+                </summary>
                 <table>
                   <thead>
                     <tr>
-                      <th /> <th>Otimizado</th> <th>Aleatório</th>
+                      <th>Concurso</th>
+                      <th>Melhor pontuação</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td>Gasto total</td> <td className="neg">{BRL(bt.mine.cost)}</td>
-                      <td className="neg">{BRL(bt.rnd.cost)}</td>
-                    </tr>
-                    <tr>
-                      <td>Retorno total</td> <td className="pos">{BRL(bt.mine.ret)}</td>
-                      <td className="pos">{BRL(bt.rnd.ret)}</td>
-                    </tr>
-                    <tr>
-                      <td>Resultado líquido</td>
-                      <td className={bt.mine.ret - bt.mine.cost >= 0 ? 'pos' : 'neg'}>
-                        {BRL(bt.mine.ret - bt.mine.cost)}
-                      </td>
-                      <td className={bt.rnd.ret - bt.rnd.cost >= 0 ? 'pos' : 'neg'}>{BRL(bt.rnd.ret - bt.rnd.cost)}</td>
-                    </tr>
-                    <tr>
-                      <td>ROI</td> <td className="neg">{PCT(bt.mine.ret / bt.mine.cost - 1)}</td>
-                      <td className="neg">{PCT(bt.rnd.ret / bt.rnd.cost - 1)}</td>
-                    </tr>
-                    <tr>
-                      <td>% concursos com ≥11 pts</td> <td className="acc">{PCT(bt.mine.rateAny)}</td>
-                      <td>{PCT(bt.rnd.rateAny)}</td>
-                    </tr>
-                    <tr>
-                      <td>% concursos com ≥12 pts</td> <td className="acc">{PCT(bt.mine.rate12)}</td>
-                      <td>{PCT(bt.rnd.rate12)}</td>
-                    </tr>
-                    <tr>
-                      <td>% concursos com ≥13 pts</td> <td className="acc">{PCT(bt.mine.rate13)}</td>
-                      <td>{PCT(bt.rnd.rate13)}</td>
-                    </tr>
+                    {maiores.slice(0, 15).map((w, i) => (
+                      <tr key={i}>
+                        <td>{w.c}</td>
+                        <td className={w.pts >= 14 ? 'pos' : 'gld'}>{w.pts} pontos</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
-              </div>
-              <div className="panel">
-                <h2>Custo × retorno acumulado (otimizado)<Ajuda topico="backtest" /></h2> <Chart series={bt.mine.series} />
-                <div className="note">
-                  {'Faixas no período: '}
-                  {[15, 14, 13, 12, 11].map((q) => `${bt.mine.tier[q]}×${q}`).join(' · ')}. A linha de custo cresce
-                  sempre mais rápido — é assim que a matemática funciona.
-                </div>
-              </div>
-            </>
-          )}
-        </>
+                {maiores.length > 15 && <p className="desc">E mais {maiores.length - 15}.</p>}
+              </details>
+            );
+          })()}
+          <p className="desc">O passado não indica o próximo sorteio: cada concurso é independente.</p>
+        </Secao>
       )}
+
+      {matrix.length > 0 && (
+        <Secao titulo="Matriz de garantia" ajuda="matriz">
+          <p className="desc">O mínimo de pontos do seu melhor jogo, conforme quantas das {poolSize} dezenas do grupo forem sorteadas.</p>
+          <div className="rolagem">
+            <table>
+              <thead>
+                <tr>
+                  <th>Saíram do grupo</th>
+                  <th>Garante</th>
+                  <th>Chance de acontecer</th>
+                  <th>Melhor caso</th>
+                </tr>
+              </thead>
+              <tbody>
+                {matrix
+                  .slice()
+                  .reverse()
+                  .filter((r) => r.prob > 1e-7 || r.j >= poolSize - 3)
+                  .map((r) => (
+                    <tr key={r.j}>
+                      <td>{r.j}</td>
+                      <td className={r.minScore >= 14 ? 'pos' : r.minScore >= 12 ? 'gld' : ''}>
+                        <b>
+                          {r.minScore} pts{r.sampled ? '*' : ''}
+                        </b>
+                      </td>
+                      <td>{r.prob < 0.001 ? 'menos de 0,1%' : PCT(r.prob)}</td>
+                      <td>{r.best} pts</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          {matrix.some((r) => r.sampled) && <p className="desc">* linha conferida por amostragem.</p>}
+        </Secao>
+      )}
+
+      <Secao titulo="Teste no histórico" ajuda="backtest" aberta={!!bt}>
+        <p className="desc">
+          Simula apostar estes jogos em {NUM(periodLen)} concursos e compara com {NUM(n)} jogos sorteados ao acaso: quanto teria gasto e quanto teria voltado.
+        </p>
+        <button type="button" className="btn ghost noprint" disabled={busy} onClick={runBacktest}>
+          {busy ? 'Calculando…' : bt ? 'Refazer o teste' : 'Fazer o teste'}
+        </button>
+        {bt && (
+          <>
+            <p className="leitura num">
+              Teria gasto <b>{BRL(bt.mine.cost)}</b> e recebido <b>{BRL(bt.mine.ret)}</b>: de cada R$ 1 apostado, voltaram R$ {DEC(bt.mine.cost > 0 ? bt.mine.ret / bt.mine.cost : 0)}.
+            </p>
+            {bt.mine.reais != null && (
+              <p className="desc">
+                Prêmios reais em {NUM(bt.mine.reais)} concursos; nos demais, valores estimados.
+              </p>
+            )}
+            <div className="rolagem">
+              <table>
+                <thead>
+                  <tr>
+                    <th />
+                    <th>Seus jogos</th>
+                    <th>Ao acaso</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Gasto</td>
+                    <td>{BRL(bt.mine.cost)}</td>
+                    <td>{BRL(bt.rnd.cost)}</td>
+                  </tr>
+                  <tr>
+                    <td>Retorno</td>
+                    <td>{BRL(bt.mine.ret)}</td>
+                    <td>{BRL(bt.rnd.ret)}</td>
+                  </tr>
+                  <tr>
+                    <td>Resultado</td>
+                    <td className={bt.mine.ret >= bt.mine.cost ? 'pos' : 'neg'}>{BRL(bt.mine.ret - bt.mine.cost)}</td>
+                    <td className={bt.rnd.ret >= bt.rnd.cost ? 'pos' : 'neg'}>{BRL(bt.rnd.ret - bt.rnd.cost)}</td>
+                  </tr>
+                  {[
+                    ['11+', 'rateAny'],
+                    ['12+', 'rate12'],
+                    ['13+', 'rate13'],
+                  ].map(([q, k]) => (
+                    <tr key={k}>
+                      <td>Concursos com {q}</td>
+                      <td>{PCT(bt.mine[k])}</td>
+                      <td>{PCT(bt.rnd[k])}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h3>Gasto e retorno acumulados</h3>
+            <Grafico series={bt.mine.series} />
+            <p className="desc num">
+              Prêmios no período: {[15, 14, 13, 12, 11].map((q) => `${NUM(bt.mine.tier[q])}× ${q}`).join(' · ')}. O gasto cresce mais rápido que o retorno nos dois casos: a loteria
+              devolve em prêmios menos do que arrecada.
+            </p>
+          </>
+        )}
+      </Secao>
     </div>
   );
 }

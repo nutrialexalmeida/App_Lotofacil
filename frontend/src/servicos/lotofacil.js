@@ -25,13 +25,22 @@ function historico(h) {
     rate15: h.taxa[15],
     wins: h.premiados.map((p) => ({ c: p.concurso, pts: p.pontos })),
     series: (h.serie || []).map((s) => ({ c: s.c, cost: s.custo, ret: s.retorno })),
+    reais: h.concursosComPremioReal ?? null, // concursos conferidos com o prêmio real (os demais usam estimativa)
   };
 }
+
+/** Campos opcionais da resposta: nota de popularidade por jogo, retorno médio e frase de leitura. */
+const extrasDoResultado = (r) => ({
+  popularidade: Array.isArray(r.popularidade) ? r.popularidade : null,
+  popularidadeMedia: typeof r.popularidadeMedia === 'number' ? r.popularidadeMedia : null,
+  retorno: r.retornoEsperado && typeof r.retornoEsperado.porRealApostado === 'number' ? r.retornoEsperado : null,
+  leitura: r.leitura || '',
+});
 
 const matriz = (linhas) =>
   (linhas || []).map((l) => ({ j: l.acertosNoPool, minScore: l.garantia, best: l.melhor, prob: l.prob, sampled: l.amostrado }));
 
-export async function otimizar({ poolNums, fixedMask, B, strategy, targetId, pm, extras }) {
+export async function otimizar({ poolNums, fixedMask, B, strategy, targetId, pm, extras, objetivo, evitarPopulares }) {
   const r = await post('/lotofacil/otimizar', {
     pool: poolNums,
     fixas: maskToNums(fixedMask),
@@ -40,6 +49,8 @@ export async function otimizar({ poolNums, fixedMask, B, strategy, targetId, pm,
     alvo: targetId,
     premios: { 14: pm[14], 15: pm[15] },
     extras,
+    objetivo,
+    evitarPopulares,
   });
   const espalhar = r.estrategia === 'espalhar';
   return {
@@ -57,6 +68,7 @@ export async function otimizar({ poolNums, fixedMask, B, strategy, targetId, pm,
       strategy: espalhar ? 'spread' : 'wheel',
       hr: historico(r.historico),
       // chance de pelo menos um jogo premiar (11+) no concurso, quando a API informa
+      ...extrasDoResultado(r),
       chance: r.chancePremiar && r.chancePremiar.fracao >= 0 ? { fracao: r.chancePremiar.fracao, exata: !!r.chancePremiar.exata } : null,
     },
     matrix: matriz(r.matriz),
@@ -100,6 +112,7 @@ export async function pontuarSempre({ semente, preferidas } = {}) {
       F: 0,
       strategy: 'always',
       hr: r.historico ? historico(r.historico) : null,
+      ...extrasDoResultado(r),
       chance: info.garantido ? { fracao: 1, exata: true } : null,
       sempre: info,
     },

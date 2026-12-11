@@ -32,6 +32,8 @@ node scripts/atualizar-base.mjs --conferir # só mostra quantos concursos faltam
 
 O script consulta a API pública de resultados da Caixa, valida cada sorteio (15 dezenas distintas de 1 a 25) e regrava o arquivo. Depois é só fazer o commit de `dados/concursos.js`.
 
+Rode o script em um computador no Brasil: a API da Caixa recusa (erro 403) acessos vindos de servidores em nuvem fora do país.
+
 Também dá para adicionar sorteios direto no app, na aba **Base histórica**, mas esses ficam só na sessão aberta e somem ao recarregar a página.
 
 ## Abas do app

@@ -15,7 +15,7 @@ export default function Ajuda({ topico, rotulo }) {
         aria-label={`Ajuda: ${a.titulo}`}
         onClick={() => dialogo.current.showModal()}
       >
-        {rotulo || '?'}
+        {rotulo || <span>?</span>}
       </button>
       <dialog
         ref={dialogo}
@@ -26,7 +26,7 @@ export default function Ajuda({ topico, rotulo }) {
       >
         <div className="ajuda-corpo">
           <h3>{a.titulo}</h3>
-          {a.resumo && <p className="ajuda-resumo">{a.resumo}</p>}
+          {a.resumo && <p>{a.resumo}</p>}
           {a.blocos.map((b, i) => (
             <div key={i} className="ajuda-bloco">
               <h4>{b.titulo}</h4>

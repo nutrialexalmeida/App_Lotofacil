@@ -13,6 +13,8 @@ export const PCT4 = (v) => {
   else s = x.toFixed(4);
   return s.replace('.', ',') + '%';
 };
+/** Número com casas decimais fixas, no formato brasileiro (9,00). */
+export const DEC = (v, casas = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 export const DZ = (n) => String(n).padStart(2, '0');
 export const UM_EM = (p) => (p > 0 ? '1 em ' + NUM(Math.round(1 / p)) : '—');
 

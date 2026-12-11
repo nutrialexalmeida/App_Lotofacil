@@ -1,0 +1,17 @@
+{
+  "name": "otimizador-loterias",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Otimizador de jogos da Lotofácil e criador de bolão da Mega-Sena",
+  "workspaces": ["frontend", "backend"],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspace frontend",
+    "start": "npm run build && npm run start --workspace backend",
+    "test": "npm test --workspace backend",
+    "atualizar-base": "npm run atualizar-base --workspace backend --",
+    "importar-resultados": "npm run importar-resultados --workspace backend --"
+  },
+  "engines": { "node": ">=20" }
+}

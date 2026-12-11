@@ -94,10 +94,10 @@ function uniformidade(lista) {
     if (f[i] > f[mais]) mais = i;
     if (f[i] < f[menos]) menos = i;
   }
-  const pct = (pValor * 100).toFixed(1).replace('.', ',');
+  const pct = pValor < 0.001 ? 'menos de 0,1' : (pValor * 100).toFixed(1).replace('.', ',');
   const leitura = pValor >= 0.05
     ? `As diferenças entre as dezenas são do tamanho que o acaso produz: em sorteios honestos, uma diferença igual ou maior apareceria em ${pct}% das vezes. Não há dezena "quente" nem "fria" de verdade.`
-    : `As frequências variaram mais do que o acaso costuma produzir (isso aconteceria em só ${pct}% das vezes em sorteios honestos). É um desvio do passado; o teste das regras de previsão abaixo mostra se dá para aproveitar.`;
+    : `As frequências variaram mais do que o acaso costuma produzir (isso aconteceria em ${pct}% das vezes em sorteios honestos). É um desvio do passado; o teste das regras de previsão abaixo mostra se dá para aproveitar.`;
   return {
     qui2,
     grausDeLiberdade: 24,

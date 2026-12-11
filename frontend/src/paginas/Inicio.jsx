@@ -1,41 +1,35 @@
+import Cartao from '../componentes/Cartao.jsx';
 import { irPara } from '../lib/rota.js';
 
-const OPCOES = [
-  {
-    modulo: 'megasena',
-    tela: 'bolao',
-    selo: 'Mega-Sena',
-    titulo: 'Montar bolão',
-    texto: 'Informe quem participa, o valor e as 6 dezenas de cada pessoa. O sistema monta os jogos que o valor paga.',
-    acao: 'Montar bolão',
-  },
-  {
-    modulo: 'lotofacil',
-    tela: 'montar',
-    selo: 'Lotofácil',
-    titulo: 'Montar jogos',
-    texto: 'Diga quanto quer gastar e receba os jogos prontos, bem distribuídos e conferidos no histórico.',
-    acao: 'Montar jogos',
-  },
-];
-
-// Tela de entrada: escolha da loteria.
+// Nível 1: escolha da loteria. Cada cartão diz o que faz e para quem serve.
 export default function Inicio() {
   return (
     <div className="wrap inicio pilha">
       <div className="titulo-tela">
-        <h1>Que jogo vamos montar?</h1>
-        <p>Escolha a loteria. Dá para voltar a esta tela a qualquer momento.</p>
+        <h1>Qual loteria?</h1>
+        <p>Toque na loteria que você quer jogar. Dá para voltar a esta tela a qualquer momento.</p>
       </div>
-      <div className="inicio-opcoes">
-        {OPCOES.map((o) => (
-          <button key={o.modulo} className={'inicio-cartao ' + o.modulo} onClick={() => irPara(o.modulo, o.tela)}>
-            <span className="inicio-selo">{o.selo}</span>
-            <strong>{o.titulo}</strong>
-            <span className="inicio-texto">{o.texto}</span>
-            <span className="inicio-acao">{o.acao}</span>
-          </button>
-        ))}
+      <div className="cartoes dois">
+        <Cartao
+          tipo="principal"
+          classe="mod-lotofacil"
+          selo="Para quem joga sozinho"
+          titulo="Lotofácil"
+          frase="Diga quanto quer gastar e receba jogos de 15 dezenas prontos, bem distribuídos e conferidos no histórico."
+          detalhe="Jogo a partir de R$ 3,50"
+          ajuda="lotofacil"
+          aoAbrir={() => irPara('lotofacil')}
+        />
+        <Cartao
+          tipo="principal"
+          classe="mod-megasena"
+          selo="Para jogar em grupo"
+          titulo="Mega-Sena"
+          frase="Monte um bolão: cada pessoa dá 6 dezenas e um valor, e o sistema transforma o total em jogos diferentes."
+          detalhe="Bolão com 2 pessoas ou mais"
+          ajuda="megasena"
+          aoAbrir={() => irPara('megasena')}
+        />
       </div>
       <div className="foot">Nenhuma estratégia muda a probabilidade do sorteio. Jogue por diversão, com limite. Ajuda: Jogadores Anônimos.</div>
     </div>

@@ -10,24 +10,41 @@ import AbaBase from './AbaBase.jsx';
 import AbaModelos from './AbaModelos.jsx';
 import AbaGuia from './AbaGuia.jsx';
 import Estatisticas from './Estatisticas.jsx';
+import EscolhaJogo from './EscolhaJogo.jsx';
+import SubJogos from './SubJogos.jsx';
+import { FECHAMENTOS, jogosParaFechar, lerAlvo, nomeFechamento } from '../../lib/fechamentos.js';
 import Menu from '../../componentes/Menu.jsx';
 import Cabecalho from '../../componentes/Cabecalho.jsx';
 import { irPara } from '../../lib/rota.js';
 
-const TELAS = [
-  { id: 'montar', rotulo: 'Montar', icone: 'montar' },
-  { id: 'jogos', rotulo: 'Jogos', icone: 'jogos' },
+// Barra do módulo (abas no computador, rodapé no celular): os destinos principais.
+// A escolha do tipo de jogo e do subjogo acontece pelos cartões das telas "Jogar".
+const MENU = [
+  { id: 'jogar', rotulo: 'Jogar', icone: 'montar' },
+  { id: 'jogos', rotulo: 'Meus jogos', icone: 'jogos' },
   { id: 'numeros', rotulo: 'Números', icone: 'numeros' },
-  { id: 'base', rotulo: 'Base', icone: 'base' },
   { id: 'guia', rotulo: 'Guia', icone: 'guia' },
 ];
+const TIPOS = {
+  espalhar: { nome: 'Espalhar', estrategia: 'spread' },
+  fechamento: { nome: 'Fechamento', estrategia: 'wheel' },
+  sempre: { nome: 'Pontuar sempre', estrategia: 'always' },
+};
+export const SUBJOGOS = {
+  espalhar: { premiar: 'Premiar mais vezes', valor: 'Buscar prêmios maiores', rapido: 'Jogo rápido' },
+  sempre: { sistema: 'Dezenas sorteadas pelo sistema', preferidas: 'Minhas dezenas preferidas' },
+};
+const CONSULTAS = { jogos: 'Meus jogos', numeros: 'Números', base: 'Base de concursos', guia: 'Guia' };
 const FREQ_VAZIA = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [i + 1, 0]));
+const POOL25 = Array.from({ length: 25 }, (_, i) => i + 1);
 
-// Página da Lotofácil: guarda o estado da tela e conversa com o backend.
-// Os cálculos pesados (gerar jogos, garantia, backtest, análise) são feitos pela API.
-export default function Lotofacil({ tela }) {
-  const atual = TELAS.some((t) => t.id === tela) ? tela : 'montar';
-  const abrir = (id) => irPara('lotofacil', id);
+// Página da Lotofácil: guarda o estado e conversa com o backend. Navegação em níveis:
+//   #/lotofacil                      → como você quer jogar? (tipos + consultas)
+//   #/lotofacil/<tipo>               → subjogos do tipo (cartões)
+//   #/lotofacil/<tipo>/<subjogo>     → formulário do subjogo
+//   #/lotofacil/jogos|numeros|base|guia
+// Os cálculos pesados (gerar jogos, garantia, teste no histórico, análise) são feitos pela API.
+export default function Lotofacil({ tela, sub }) {
   const [config, setConfig] = useState(null);
   const [analise, setAnalise] = useState(null);
   const [erro, setErro] = useState('');
@@ -58,6 +75,13 @@ export default function Lotofacil({ tela }) {
   const periodLen = analise ? analise.concursos : 0;
   const totalConcursos = analise ? analise.totalConcursos : 0;
   const lastC = analise ? analise.ultimoConcurso : 0;
+
+  // ----- onde estamos -----
+  const alvos = config ? config.alvos : [];
+  const tipo = TIPOS[tela] ? tela : '';
+  const nomeSub = (t, s) => (t === 'fechamento' ? (lerAlvo(s) && alvos.some((a) => a.id === s) ? nomeFechamento(lerAlvo(s)) : '') : SUBJOGOS[t]?.[s] || '');
+  const subValido = tipo && sub && nomeSub(tipo, sub) ? sub : '';
+  const abrir = (...partes) => irPara('lotofacil', ...partes);
 
   // pool e fixas
   const [poolMethod, setPoolMethod] = useState('freq');
@@ -103,40 +127,53 @@ export default function Lotofacil({ tela }) {
 
   // orçamento e estratégia
   const [inputMode, setInputMode] = useState('orcamento'); // jogos | orcamento
-  const [nJogos, setNJogos] = useState(20);
-  const [orcamento, setOrcamento] = useState(35);
+  const [nJogos, setNJogos] = useState(10);
+  const [orcamento, setOrcamentoBruto] = useState(35);
+  const orcamentoMexido = useRef(false); // depois que a pessoa mexe no valor, não sugerimos outro
+  const setOrcamento = (v) => {
+    orcamentoMexido.current = true;
+    setOrcamentoBruto(v);
+  };
   const B = inputMode === 'jogos' ? Math.max(1, Math.floor(nJogos) || 1) : Math.max(1, Math.floor(orcamento / BASE));
   const [targetId, setTargetId] = useState('auto');
   const [strategy, setStrategy] = useState('spread'); // spread (espalhar) | wheel (fechamento) | always (pontuar sempre)
   const [objetivo, setObjetivo] = useState('premiar'); // premiar (mais vezes) | valor (prêmios maiores)
   const [evitarPopulares, setEvitarPopulares] = useState(true);
 
-  // Fechamento só faz sentido com um grupo menor que as 25 dezenas: ao escolher o modo, o
-  // grupo automático passa para 18 (e volta para 25 ao sair), a menos que a pessoa já tenha mexido.
-  const grupoAjustado = useRef(false);
-  function escolherModo(m) {
-    if (m === 'wheel' && poolMethod !== 'manual' && poolSize === 25) {
-      setPoolSize(18);
-      grupoAjustado.current = true;
-    } else if (m !== 'wheel' && grupoAjustado.current) {
-      if (poolMethod !== 'manual' && poolSize === 18) setPoolSize(25);
-      grupoAjustado.current = false;
+  // Ao abrir o formulário de um subjogo, ajusta o modo e os valores iniciais para que o caminho
+  // padrão funcione sem configurar nada (o grupo e o valor sugeridos fecham a garantia).
+  useEffect(() => {
+    if (!tipo || !subValido) return;
+    setStrategy(TIPOS[tipo].estrategia);
+    if (tipo === 'espalhar') {
+      setObjetivo(subValido === 'valor' ? 'valor' : 'premiar');
+      if (poolMethod !== 'manual') setPoolSize(25);
+      if (!orcamentoMexido.current) setOrcamentoBruto(35);
+    } else if (tipo === 'fechamento') {
+      setTargetId(subValido);
+      setObjetivo('premiar');
+      if (poolMethod !== 'manual') setPoolSize(FECHAMENTOS[subValido]?.grupo || 18);
     }
-    setStrategy(m);
-  }
+  }, [tipo, subValido]);
+  // no fechamento, o valor sugerido acompanha o tamanho do grupo (quando já foi medido)
+  useEffect(() => {
+    if (tipo !== 'fechamento' || !subValido || orcamentoMexido.current) return;
+    const j = jogosParaFechar(subValido, poolNums.length);
+    if (j) setOrcamentoBruto(Math.max(1, j) * BASE);
+  }, [tipo, subValido, poolNums.length]);
 
-  // modo "Pontuar sempre": quantidade e custo vêm do servidor, pedidos ao abrir o modo
+  // modo "Pontuar sempre": quantidade e custo vêm do servidor, pedidos ao abrir o módulo
   const [sempre, setSempre] = useState({ estado: 'parado' });
   const [preferidasMask, setPreferidasMask] = useState(0);
   function carregarSempre() {
     setSempre({ estado: 'carregando' });
     pontuarSempre()
       .then((r) => setSempre({ estado: 'ok', info: r.info }))
-      .catch(() => setSempre({ estado: 'erro' }));
+      .catch((e) => setSempre({ estado: 'erro', erro: e.message }));
   }
   useEffect(() => {
-    if (strategy === 'always' && sempre.estado === 'parado') carregarSempre();
-  }, [strategy]);
+    carregarSempre();
+  }, []);
   const [p14, setP14] = useState(1500);
   const [p15, setP15] = useState(1700000);
   const pm = { 11: 7, 12: 14, 13: 35, 14: p14, 15: p15 };
@@ -147,17 +184,24 @@ export default function Lotofacil({ tela }) {
   const [busy, setBusy] = useState(false);
   const [erroAcao, setErroAcao] = useState('');
   const [bt, setBt] = useState(null);
+  const ultimoPedido = useRef(null); // para "Gerar outros" repetir o mesmo pedido
+  const [origem, setOrigem] = useState(null); // rota do formulário que gerou os jogos
   useEffect(() => {
     setBt(null);
   }, [result]);
+  useEffect(() => {
+    setErroAcao('');
+  }, [tela, sub]);
 
   async function gerar(pedir) {
     setBusy(true);
     setErroAcao('');
     try {
       const r = await pedir();
+      ultimoPedido.current = pedir;
       setResult(r.result);
       setMatrix(r.matrix);
+      if (tipo && subValido) setOrigem([tipo, subValido]);
       abrir('jogos');
     } catch (e) {
       setErroAcao(e.message);
@@ -167,32 +211,43 @@ export default function Lotofacil({ tela }) {
   }
   function optimize() {
     if (strategy === 'always') {
-      gerar(() => pontuarSempre({ semente: Math.floor(Math.random() * 1e9), preferidas: maskToNums(preferidasMask) }));
+      const preferidas = subValido === 'preferidas' || tipo !== 'sempre' ? maskToNums(preferidasMask) : [];
+      gerar(() => pontuarSempre({ semente: Math.floor(Math.random() * 1e9), preferidas }));
       return;
     }
     if (poolNums.length < 15) {
-      setErroAcao('O grupo de dezenas precisa ter pelo menos 15. Abra "Opções avançadas" e marque mais dezenas.');
+      setErroAcao(`O grupo de dezenas precisa ter pelo menos 15. Marque mais ${15 - poolNums.length} dezena${15 - poolNums.length > 1 ? 's' : ''} no grupo.`);
       return;
     }
     if (!(B >= 1) || (inputMode === 'orcamento' && !(orcamento >= BASE))) {
       setErroAcao('Informe um valor de pelo menos R$ 3,50, que é o preço de um jogo.');
       return;
     }
-    gerar(() => otimizar({ poolNums, fixedMask, B, strategy, targetId, objetivo, evitarPopulares, pm, extras }));
+    const pedido = { poolNums, fixedMask, B, strategy, targetId, objetivo, evitarPopulares, pm, extras };
+    gerar(() => otimizar(pedido));
+  }
+  /** Jogo rápido: um toque, tudo no padrão (25 dezenas, sem fixas, espalhado). */
+  function gerarRapido(valor) {
+    setStrategy('spread');
+    setOrcamento(valor);
+    setInputMode('orcamento');
+    const pedido = { poolNums: POOL25, fixedMask: 0, B: Math.max(1, Math.floor(valor / BASE)), strategy: 'spread', targetId: 'auto', objetivo: 'premiar', evitarPopulares: true, pm, extras };
+    gerar(() => otimizar(pedido));
   }
   /** Configuração de referência: R$ 50 espalhados nas 25 dezenas, sem fixas. */
   function calibrate() {
-    const pool25 = Array.from({ length: 25 }, (_, i) => i + 1);
     setInputMode('orcamento');
     setOrcamento(50);
     setStrategy('spread');
+    setPoolMethod('freq');
     setPoolSize(25);
     setFixedMask(0);
-    setPoolMask(numsToMask(pool25));
-    grupoAjustado.current = false;
-    gerar(() =>
-      otimizar({ poolNums: pool25, fixedMask: 0, B: Math.max(1, Math.floor(50 / BASE)), strategy: 'spread', targetId: 'auto', objetivo, evitarPopulares, pm, extras }),
-    );
+    setPoolMask(numsToMask(POOL25));
+    const pedido = { poolNums: POOL25, fixedMask: 0, B: Math.max(1, Math.floor(50 / BASE)), strategy: 'spread', targetId: 'auto', objetivo, evitarPopulares, pm, extras };
+    gerar(() => otimizar(pedido));
+  }
+  function gerarOutros() {
+    if (ultimoPedido.current) gerar(ultimoPedido.current);
   }
   async function runBacktest() {
     if (!result) return;
@@ -293,64 +348,99 @@ export default function Lotofacil({ tela }) {
   }
 
 
+  // ----- cabeçalho: trilho até a tela atual -----
+  const trilho = [{ rotulo: 'Lotofácil', rota: ['lotofacil'] }];
+  if (tipo) trilho.push({ rotulo: TIPOS[tipo].nome, rota: ['lotofacil', tipo] });
+  if (tipo && subValido) trilho.push({ rotulo: nomeSub(tipo, subValido), rota: ['lotofacil', tipo, subValido] });
+  if (CONSULTAS[tela]) trilho.push({ rotulo: CONSULTAS[tela], rota: ['lotofacil', tela] });
+  const menuAtual = CONSULTAS[tela] ? tela : tela && !tipo && tela !== 'montar' ? '' : 'jogar';
+
   if (!config || !analise)
     return (
       <div className="wrap mod-lotofacil">
-        <Cabecalho modulo="Lotofácil" />
-        {erro ? <div className="note warn">{erro} Recarregue a página para tentar de novo.</div> : <div className="carregando">Carregando os concursos…</div>}
+        <Cabecalho trilho={trilho} />
+        {erro ? (
+          <div className="note warn" role="alert">
+            {erro} Recarregue a página para tentar de novo.
+          </div>
+        ) : (
+          <div className="carregando">Carregando os concursos…</div>
+        )}
       </div>
     );
 
+  const usarComoPool = (nums) => {
+    setPoolMethod('manual');
+    setFixedMask(0);
+    setPoolMask(numsToMask(nums));
+    avisar('Grupo de dezenas trocado. Agora escolha a garantia do fechamento.');
+    abrir('fechamento');
+  };
+  const travarFixas = (m) => {
+    setFixedMask(m);
+    setPoolMask((p) => p | m);
+    avisar('Dezenas fixas marcadas. Elas entram em todos os jogos.');
+    abrir('espalhar', 'premiar');
+  };
+
+  let conteudo;
+  if (tipo && subValido)
+    conteudo = (
+      <AbaOtimizador
+        tipo={tipo}
+        sub={subValido}
+        nome={nomeSub(tipo, subValido)}
+        alvo={tipo === 'fechamento' ? alvos.find((a) => a.id === subValido) : null}
+        {...{ B, Ffx, busy, calibrate, custoConcurso, erroAcao, evitarPopulares, fixedMask, freq, gerarRapido, inputMode, maxDistinct, maxFreq, nJogos }}
+        {...{ optimize, orcamento, p14, p15, periodLen, poolMask, poolMethod, poolNums, poolSize, preferidasMask, sempre }}
+        {...{ setEvitarPopulares, setInputMode, setNJogos, setOrcamento, setP14, setP15, setPoolMask, setPoolMethod, setPoolSize }}
+        {...{ setPreferidasMask, toggleFixed, carregarSempre }}
+      />
+    );
+  else if (tipo) conteudo = <SubJogos tipo={tipo} alvos={alvos} sempre={sempre} abrir={abrir} />;
+  else if (tela === 'jogos')
+    conteudo = (
+      <AbaJogos
+        {...{ bt, busy, copyAll, exportTickets, matrix, periodLen, result, runBacktest }}
+        optimize={gerarOutros}
+        irParaJogar={() => abrir()}
+        mudarOpcoes={origem ? () => abrir(...origem) : null}
+      />
+    );
+  else if (tela === 'numeros')
+    conteudo = (
+      <Estatisticas
+        {...{ periodMode, setPeriodMode, extras, analise, freq, maxFreq, periodLen, poolMask, totalConcursos, B, custoConcurso }}
+        novoSorteio={() => setSemente(semente + 1)}
+        travarFixas={travarFixas}
+        usarComoPool={usarComoPool}
+      />
+    );
+  else if (tela === 'base')
+    conteudo = (
+      <AbaBase
+        {...{ addC, addNums, doAdd, doImport, exportarBase, extras, freq, importTxt, lastC, maxFreq, p14, p15, periodLen }}
+        {...{ periodMode, poolMask, roi, setAddC, setAddNums, setImportTxt, setP14, setP15, setPeriodMode, totalConcursos }}
+      />
+    );
+  else if (tela === 'guia')
+    conteudo = (
+      <div className="pilha">
+        <AbaGuia totalConcursos={totalConcursos} />
+        <AbaModelos />
+      </div>
+    );
+  else conteudo = <EscolhaJogo sempre={sempre} totalConcursos={totalConcursos} ultimoConcurso={lastC} abrir={abrir} temJogos={!!result} />;
+
   return (
     <div className="wrap com-menu mod-lotofacil">
-      <Cabecalho modulo="Lotofácil" detalhe={`${NUM(totalConcursos)} concursos · até o ${lastC}`} />
-      <Menu itens={TELAS.map((t) => (t.id === 'jogos' && result ? { ...t, aviso: result.tickets.length } : t))} atual={atual} aoEscolher={abrir} />
-      {atual === 'montar' && (
-        <AbaOtimizador
-          TARGETS={config.alvos}
-          {...{ B, Ffx, busy, calibrate, custoConcurso, erroAcao, evitarPopulares, fixedMask, freq, inputMode, maxDistinct, maxFreq, nJogos }}
-          {...{ objetivo, optimize, orcamento, p14, p15, periodLen, poolMask, poolMethod, poolNums, poolSize, preferidasMask, sempre }}
-          {...{ setEvitarPopulares, setInputMode, setNJogos, setObjetivo, setOrcamento, setP14, setP15, setPoolMask, setPoolMethod, setPoolSize }}
-          {...{ setPreferidasMask, setTargetId, strategy, targetId, toggleFixed, carregarSempre }}
-          setStrategy={escolherModo}
-        />
-      )}
-      {atual === 'jogos' && (
-        <AbaJogos {...{ bt, busy, copyAll, exportTickets, matrix, periodLen, result, runBacktest, optimize }} poolSize={poolNums.length} irParaMontar={() => abrir('montar')} />
-      )}
-      {atual === 'numeros' && (
-        <Estatisticas
-          {...{ periodMode, setPeriodMode, extras, analise, freq, maxFreq, periodLen, poolMask, totalConcursos, B, custoConcurso }}
-          novoSorteio={() => setSemente(semente + 1)}
-          travarFixas={(m) => {
-            setFixedMask(m);
-            setPoolMask((p) => p | m);
-            if (strategy === 'always') escolherModo('spread');
-            avisar('Dezenas fixas marcadas. Elas entram em todos os jogos.');
-            abrir('montar');
-          }}
-          usarComoPool={(nums) => {
-            setPoolMethod('manual');
-            setFixedMask(0);
-            setPoolMask(numsToMask(nums));
-            if (strategy === 'always') escolherModo('spread');
-            avisar('Grupo de dezenas trocado. Confira em "Opções avançadas".');
-            abrir('montar');
-          }}
-        />
-      )}
-      {atual === 'base' && (
-        <AbaBase
-          {...{ addC, addNums, doAdd, doImport, exportarBase, extras, freq, importTxt, lastC, maxFreq, p14, p15, periodLen }}
-          {...{ periodMode, poolMask, roi, setAddC, setAddNums, setImportTxt, setP14, setP15, setPeriodMode, totalConcursos }}
-        />
-      )}
-      {atual === 'guia' && (
-        <div className="pilha">
-          <AbaGuia totalConcursos={totalConcursos} />
-          <AbaModelos />
-        </div>
-      )}
+      <Cabecalho trilho={trilho} />
+      <Menu
+        itens={MENU.map((t) => (t.id === 'jogos' && result ? { ...t, aviso: result.tickets.length } : t))}
+        atual={menuAtual}
+        aoEscolher={(id) => (id === 'jogar' ? abrir() : abrir(id))}
+      />
+      {conteudo}
       <div className="foot">Nenhuma estratégia muda a probabilidade do sorteio. Jogue por diversão, com limite. Ajuda: Jogadores Anônimos.</div>
     </div>
   );

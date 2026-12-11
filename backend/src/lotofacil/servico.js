@@ -4,14 +4,18 @@ import { popcount, mascara, dezenas, comb, amostrar } from '../comum/combinatori
 import { criarRng } from '../comum/aleatorio.js';
 import { exigir, inteiro } from '../comum/erros.js';
 import { ALVOS, MAX_FIXAS, MAX_JOGOS, PRECO_APOSTA, PREMIOS_FIXOS, PREMIOS_PADRAO, TOTAL_RESULTADOS, JANELA_5_ANOS } from './constantes.js';
-import { probGatilho } from './probabilidade.js';
-import { gerarEspalhados } from './espalhamento.js';
+import { probGatilho, probPontos } from './probabilidade.js';
+import { gerarEspalhados, tabelaDesperdicio, pesosPorValor, DESPERDICIO } from './espalhamento.js';
 import { gerarFechamento } from './fechamento.js';
 import { matrizDeGarantia } from './garantia.js';
 import { backtest } from './backtest.js';
 import { analisar } from './analise.js';
 import { cruzamento } from './repeticoes.js';
 import { concursos, janela, validarDezenas, ultimoConcurso, totalNaBase, concursosBrutos } from './base.js';
+import { chancePremiar, jogosPontuarSempre } from './garantia11.js';
+import { calcularEvidencias } from './evidencias.js';
+import { notaPopularidade, media } from '../comum/popularidade.js';
+import PREMIOS_REAIS from '../dados/lotofacil-premios.js';
 
 const TODAS = Array.from({ length: 25 }, (_, i) => i + 1);
 
@@ -69,14 +73,23 @@ export function otimizar(e = {}) {
   const B = inteiro(e.jogos, 'Quantidade de jogos', 1, MAX_JOGOS);
   const estrategia = e.estrategia === 'fechamento' ? 'fechamento' : 'espalhar';
   const premios = lerPremios(e.premios);
+  exigir(e.objetivo == null || e.objetivo === 'premiar' || e.objetivo === 'valor', "Objetivo deve ser 'premiar' ou 'valor'.");
+  const objetivo = e.objetivo === 'valor' ? 'valor' : 'premiar';
+  const evitarPopulares = e.evitarPopulares === true;
   const rng = criarRng(e.semente);
   const mFixas = mascara(fixas);
   const N = pool.length;
+  // Opções do espalhamento: pesos do desperdício pelo objetivo e, se pedido, uma pequena
+  // penalidade para jogos muito disputados (desempata jogos de cobertura parecida).
+  const opcoesEspalhar = {
+    desperdicio: objetivo === 'valor' ? tabelaDesperdicio(pesosPorValor(premios)) : DESPERDICIO,
+    penalidade: evitarPopulares ? (m) => (PENALIDADE_POPULAR * notaPopularidade(dezenas(m), 'lotofacil')) / 100 : null,
+  };
 
   let r;
   let alvo = null;
   if (estrategia === 'espalhar') {
-    const jogos = gerarEspalhados(pool, B, mFixas, { rng });
+    const jogos = gerarEspalhados(pool, B, mFixas, { rng, ...opcoesEspalhar });
     r = { jogos, cobertura: null, completo: false, usados: jogos.length, exato: true };
   } else {
     const idAlvo = e.alvo ?? 'auto';
@@ -87,7 +100,7 @@ export function otimizar(e = {}) {
     let completo = null;
     let parcial = null;
     for (const a of candidatos) {
-      const res = gerarFechamento(pool, B, a.g, a.t, mFixas, { rng, tempoMs: candidatos.length > 1 ? 900 : 1500 });
+      const res = gerarFechamento(pool, B, a.g, a.t, mFixas, { rng, tempoMs: candidatos.length > 1 ? 900 : 1500, espalhar: opcoesEspalhar });
       const prob = probGatilho(N, a.t);
       const valor = a.g * prob;
       if (res.completo && (!completo || valor > completo.valor)) completo = { a, res, prob, valor };
@@ -100,8 +113,11 @@ export function otimizar(e = {}) {
   }
 
   const base = concursos(e.extras);
+  const popularidade = r.jogos.map((m) => notaPopularidade(dezenas(m), 'lotofacil'));
   return {
     estrategia,
+    objetivo,
+    evitarPopulares,
     alvo,
     pool,
     fixas: [...fixas].sort((a, b) => a - b),
@@ -114,7 +130,35 @@ export function otimizar(e = {}) {
     custo: r.jogos.length * PRECO_APOSTA,
     jogos: r.jogos.map((m) => dezenas(m)),
     matriz: matrizDeGarantia(pool, r.jogos),
-    historico: backtest(r.jogos, base, premios, { comSerie: false }),
+    historico: backtest(r.jogos, base, premios, { comSerie: false, premiosPorConcurso: PREMIOS_REAIS }),
+    chancePremiar: chancePremiar(r.jogos),
+    popularidade,
+    popularidadeMedia: media(popularidade),
+    ...retornoEsperado(r.jogos.length, premios),
+  };
+}
+
+/** Peso da popularidade (nota 100 = este custo extra) no desperdício; calibrado em testes. */
+const PENALIDADE_POPULAR = 0.05;
+
+/**
+ * Valor esperado exato por combinatória: cada jogo de 15 dezenas tem a mesma distribuição de
+ * pontos, e a esperança é linear (soma por jogo), então o retorno médio só depende da
+ * quantidade de jogos, nunca de quais são.
+ */
+export function retornoEsperado(quantidade, premios) {
+  let porJogo = 0;
+  for (let q = 11; q <= 15; q++) porJogo += probPontos(q) * premios[q];
+  const porConcurso = porJogo * quantidade;
+  const porRealApostado = porJogo / PRECO_APOSTA;
+  const centavos = (v) => v.toFixed(2).replace('.', ',');
+  return {
+    retornoEsperado: { porConcurso, porRealApostado, premios: { ...premios } },
+    leitura:
+      `Em média, cada R$ 1,00 apostado volta R$ ${centavos(porRealApostado)} em prêmios (com os prêmios informados), ` +
+      'e isso vale para qualquer conjunto de jogos diferentes: nenhuma escolha de dezenas muda o retorno médio. ' +
+      'O que muda é a distribuição: jogos espalhados premiam em mais concursos com prêmios menores; jogos parecidos ' +
+      'premiam em menos concursos, mas juntos quando acertam.',
   };
 }
 
@@ -135,7 +179,50 @@ export function rodarBacktest(e = {}) {
   const aleatorios = amostrar(TODAS, 15, jogos.length, criarRng(e.semente));
   return {
     periodo: e.periodo === 'tudo' ? 'tudo' : '5a',
-    seus: backtest(jogos, lista, premios),
-    aleatorios: backtest(aleatorios, lista, premios, { comSerie: false }),
+    seus: backtest(jogos, lista, premios, { premiosPorConcurso: PREMIOS_REAIS }),
+    aleatorios: backtest(aleatorios, lista, premios, { comSerie: false, premiosPorConcurso: PREMIOS_REAIS }),
   };
+}
+
+/**
+ * Modo "pontuar sempre": conjunto fixo de jogos que garante pelo menos 11 pontos em qualquer
+ * um dos 3.268.760 resultados (conferido resultado por resultado nos testes). Reetiquetar as
+ * dezenas (semente / preferidas) é uma permutação de 1..25 e mantém a garantia.
+ */
+export function pontuarSempre(e = {}) {
+  const lista = jogosPontuarSempre({ semente: e.semente, preferidas: e.preferidas });
+  const masks = lista.map((j) => mascara(j));
+  const custo = lista.length * PRECO_APOSTA;
+  const premios = lerPremios(e.premios);
+  const real = (v) => v.toFixed(2).replace('.', ',');
+  const popularidade = lista.map((j) => notaPopularidade(j, 'lotofacil'));
+  return {
+    jogos: lista,
+    quantidade: lista.length,
+    custo,
+    garantido: true,
+    minimoGarantido: 11,
+    resultadosConferidos: TOTAL_RESULTADOS,
+    premioMinimoPorConcurso: PREMIOS_FIXOS[11],
+    observacao:
+      `Em qualquer sorteio pelo menos um destes ${lista.length} jogos faz 11 pontos ou mais. Mas o prêmio mínimo ` +
+      `garantido é de R$ ${real(PREMIOS_FIXOS[11])}, muito menor que o custo do conjunto (R$ ${real(custo)}): ` +
+      'na maioria dos concursos você recebe bem menos do que gastou. A garantia evita ficar sem prêmio, não evita o prejuízo.',
+    matriz: matrizDeGarantia(TODAS, masks),
+    historico: backtest(masks, concursos(e.extras), premios, { comSerie: false, premiosPorConcurso: PREMIOS_REAIS }),
+    popularidade,
+    popularidadeMedia: media(popularidade),
+    ...retornoEsperado(lista.length, premios),
+  };
+}
+
+const cacheEvidencias = new Map();
+
+/** O histórico permite prever alguma coisa? Uniformidade das dezenas e regras testadas walk-forward. */
+export function evidencias({ extras } = {}) {
+  const semExtras = !extras || !extras.length;
+  if (semExtras && cacheEvidencias.has('estatisticas')) return cacheEvidencias.get('estatisticas');
+  const r = calcularEvidencias(concursos(extras));
+  if (semExtras) cacheEvidencias.set('estatisticas', r);
+  return r;
 }

@@ -1,9 +1,9 @@
-// Navegação por endereço (#/modulo/tela): cada menu é uma tela com link próprio e o botão
-// "voltar" do celular funciona.
+// Navegação por endereço (#/modulo/tela/sub): cada nível é uma tela com link próprio, e o botão
+// "voltar" do navegador e o "‹ Voltar" do cabeçalho sobem um nível.
 
 import { useEffect, useState } from 'react';
 
-const ler = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+const ler = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
 
 export function useRota() {
   const [partes, setPartes] = useState(ler);
@@ -15,9 +15,9 @@ export function useRota() {
     window.addEventListener('hashchange', aoMudar);
     return () => window.removeEventListener('hashchange', aoMudar);
   }, []);
-  return { modulo: partes[0] || '', tela: partes[1] || '' };
+  return { modulo: partes[0] || '', tela: partes[1] || '', sub: partes[2] || '' };
 }
 
-export function irPara(modulo = '', tela = '') {
-  window.location.hash = '/' + [modulo, tela].filter(Boolean).join('/');
+export function irPara(...partes) {
+  window.location.hash = '/' + partes.filter(Boolean).map(encodeURIComponent).join('/');
 }

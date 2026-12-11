@@ -1,7 +1,7 @@
 import { DZ, PCT } from '../lib/formatos.js';
 
 // Volante 5×5 da Lotofácil. Com `click`, marca e desmarca dezenas (botões); com `freq`, mostra
-// a frequência como mapa de calor. `fixa` pinta as marcadas em dourado (dezenas fixas).
+// a frequência como mapa de calor. `fixa` pinta as marcadas em amarelo (dezenas fixas).
 export default function Volante({ mask, freq, maxFreq, periodLen, click, fixa, rotulo }) {
   return (
     <div className="volante" role={click ? 'group' : undefined} aria-label={rotulo}>
@@ -22,8 +22,7 @@ export default function Volante({ mask, freq, maxFreq, periodLen, click, fixa, r
           const forca = Math.round(Math.max(0, Math.min(1, (r - 0.85) / 0.15)) * 100);
           style = {
             background: `color-mix(in srgb, var(--acento-forte) ${forca}%, var(--sup2))`,
-            color: '#fff',
-            borderColor: on ? 'var(--alerta)' : 'transparent',
+            color: forca >= 55 ? '#fff' : 'var(--texto)',
           };
         }
         return (

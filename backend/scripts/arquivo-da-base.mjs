@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const ARQUIVO = fileURLToPath(new URL('../src/dados/lotofacil-concursos.js', import.meta.url));
+export const ARQUIVO_PREMIOS = fileURLToPath(new URL('../src/dados/lotofacil-premios.js', import.meta.url));
 const LINHA = /^\[\s*(\d+)\s*((?:,\s*\d+\s*){15})\],?\s*$/;
 
 export function validar(concurso, dezenas) {
@@ -35,4 +36,29 @@ export function gravarBase(base) {
   const corpo = numeros.map((c) => `[${c},${base.concursos.get(c).map((n) => String(n).padStart(2, ' ')).join(',')}],`);
   writeFileSync(ARQUIVO, [...base.linhas.slice(0, base.inicio + 1), ...corpo, ...base.linhas.slice(base.fim)].join('\n'));
   return { total: numeros.length, ultimo: numeros.at(-1) };
+}
+
+const LINHA_PREMIO = /^\s*(\d+)\s*:\s*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\],?\s*$/;
+
+/** Lê o rateio salvo: { linhas, inicio, fim, premios: Map(concurso -> [prêmio 15, prêmio 14]) }. */
+export function lerPremios(arquivo = ARQUIVO_PREMIOS) {
+  const linhas = readFileSync(arquivo, 'utf8').split('\n');
+  const inicio = linhas.findIndex((l) => l.startsWith('export default {'));
+  const fim = linhas.findIndex((l, i) => i > inicio && l.trim() === '};');
+  if (inicio < 0 || fim < 0) throw new Error('Formato inesperado em ' + arquivo);
+  const premios = new Map();
+  for (const l of linhas.slice(inicio + 1, fim)) {
+    if (!l.trim()) continue;
+    const m = l.match(LINHA_PREMIO);
+    if (!m) throw new Error('Linha inválida no rateio: ' + l);
+    premios.set(Number(m[1]), [Number(m[2]), Number(m[3])]);
+  }
+  return { linhas, inicio, fim, premios, arquivo };
+}
+
+export function gravarPremios(base) {
+  const numeros = [...base.premios.keys()].sort((a, b) => a - b);
+  const corpo = numeros.map((c) => `${c}: [${base.premios.get(c).join(', ')}],`);
+  writeFileSync(base.arquivo, [...base.linhas.slice(0, base.inicio + 1), ...corpo, ...base.linhas.slice(base.fim)].join('\n'));
+  return { total: numeros.length };
 }

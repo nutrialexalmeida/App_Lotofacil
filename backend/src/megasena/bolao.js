@@ -17,11 +17,14 @@ import { criarRng, embaralhar } from '../comum/aleatorio.js';
 import { ErroDeEntrada, exigir, inteiro } from '../comum/erros.js';
 import { FORCAS, MAX_JOGOS, MAX_PARTICIPANTES, PRECO_JOGO, TOTAL_RESULTADOS, precoDaAposta } from './constantes.js';
 import { chances } from './cobertura.js';
+import { notaPopularidade, media } from '../comum/popularidade.js';
 
 const MAX_EM_TODOS = 4; // no máximo 4 dezenas em 100% dos jogos, para sobrar variação
 const TETO_DEMAIS = 0.8; // as outras dezenas aparecem em no máximo 80% dos jogos
 
 const chave = (jogo) => jogo.join('-');
+/** Acima desta fração de dezenas <= 31 entre as escolhidas, o bolão avisa sobre datas (ao acaso: 31/60 ≈ 52%). */
+const LIMIAR_DATAS = 0.5;
 
 /** Distribui 6×G presenças entre as dezenas, proporcionalmente ao peso e dentro dos tetos. */
 export function calcularCotas(votos, G, expoente, tetoGeral = 1) {
@@ -238,6 +241,15 @@ export function criarBolao(e = {}) {
   });
   G = jogos.length;
 
+  const todasEscolhas = participantes.flatMap((p) => p.dezenas);
+  const fracaoDatas = todasEscolhas.filter((n) => n <= 31).length / todasEscolhas.length;
+  if (fracaoDatas > LIMIAR_DATAS)
+    avisos.push(
+      `${Math.round(fracaoDatas * 100)}% das dezenas escolhidas vão até 31, faixa das datas de aniversário, a mais apostada. ` +
+        'Isso não muda a chance de ganhar, mas se o bolão acertar, o prêmio tende a ser dividido com mais gente.',
+    );
+  const popularidade = jogos.map((j) => notaPopularidade(j, 'megasena'));
+
   const presenca = {};
   for (const j of jogos) for (const n of j) presenca[n] = (presenca[n] || 0) + 1;
   const custo = Math.round(G * precoJogo * 100) / 100;
@@ -260,6 +272,8 @@ export function criarBolao(e = {}) {
       totalResultados: TOTAL_RESULTADOS,
     },
     jogos,
+    popularidade,
+    popularidadeMedia: media(popularidade),
     dezenas,
     participantes: participantes.map((p) => ({
       ...p,

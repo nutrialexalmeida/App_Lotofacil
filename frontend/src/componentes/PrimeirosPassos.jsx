@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { irPara } from '../lib/rota.js';
 
 const chave = (modulo) => 'passos-vistos-' + modulo;
 function jaViu(modulo) {
@@ -17,6 +18,7 @@ export function mostrarPassos(modulo) {
     // sem armazenamento: só mostra de novo nesta visita
   }
   window.dispatchEvent(new CustomEvent('mostrar-passos', { detail: modulo }));
+  irPara(modulo); // o passo a passo fica na tela de entrada do módulo
 }
 
 // Mini passo a passo da primeira visita a um módulo. Some ao tocar em "Entendi" (fica guardado

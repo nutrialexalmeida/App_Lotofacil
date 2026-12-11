@@ -6,7 +6,7 @@ import Disputa from '../../componentes/Disputa.jsx';
 import Grafico from '../../componentes/Grafico.jsx';
 import { BASE } from '../../lib/probabilidade.js';
 import { BRL, DEC, DZ, NUM, PCT } from '../../lib/formatos.js';
-import { maskToNums } from '../../lib/mascaras.js';
+import { maskToNums, popcount } from '../../lib/mascaras.js';
 
 const umACada = (taxa) => (taxa > 0 ? '1 a cada ' + NUM(Math.round(1 / taxa)) : 'nenhuma vez');
 
@@ -21,19 +21,20 @@ function emCada100(fracao) {
 
 // Tela "Jogos": resumo em três números, a lista de jogos e, recolhidos, os detalhes
 // (histórico, matriz de garantia e teste no histórico com gráfico).
-export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, periodLen, poolSize, result, runBacktest, optimize, irParaMontar }) {
+export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, periodLen, result, runBacktest, optimize, irParaJogar, mudarOpcoes }) {
   if (!result)
     return (
       <div className="panel vazio">
         <h2>Você ainda não gerou jogos</h2>
-        <p className="desc">Na tela Montar, diga quanto quer gastar e toque em Gerar. Os jogos aparecem aqui.</p>
-        <button type="button" className="btn" onClick={irParaMontar}>
-          Ir para Montar
+        <p className="desc">Escolha um jeito de jogar, diga quanto quer gastar e toque em Gerar. Os jogos aparecem aqui.</p>
+        <button type="button" className="btn" onClick={irParaJogar}>
+          Escolher como jogar
         </button>
       </div>
     );
 
   const n = result.tickets.length;
+  const poolSize = popcount(result.tickets.reduce((a, t) => a | t, 0)); // dezenas usadas nos jogos
   const jogos = result.tickets.map(maskToNums);
   const fixas = result.F > 0 ? new Set(maskToNums(result.fixedMask)) : null;
   const hr = result.hr;
@@ -50,18 +51,22 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
 
   let modo;
   if (sempre) modo = `Pontuar sempre: pelo menos ${result.target.g} pontos em qualquer sorteio.`;
-  else if (result.strategy === 'spread') modo = `Jogos espalhados em ${poolSize} dezenas${distintos === n ? ', todos diferentes' : ''}.`;
+  else if (result.strategy === 'spread') modo = `Jogos espalhados ${poolSize === 25 ? 'nas 25 dezenas' : `num grupo de ${poolSize} dezenas`}${distintos === n ? ', todos diferentes entre si' : ''}.`;
   else
     modo = `Fechamento: garante ${result.target.g} pontos se ${result.target.t} das ${poolSize} dezenas do grupo saírem (acontece em ${PCT(result.target.prob)} dos concursos).`;
 
   return (
     <div className="pilha">
+      <div className="titulo-tela">
+        <h1>Seus jogos estão prontos</h1>
+        <p>Copie, baixe ou imprima os jogos e aposte na lotérica ou no app da Caixa.</p>
+      </div>
       <section className="panel">
         <Numeros
           itens={[
             { rotulo: 'Jogos', valor: NUM(n) },
             { rotulo: 'Custo', valor: BRL(n * BASE), detalhe: 'por concurso' },
-            { rotulo: 'Chance de premiar', valor: chance ? PCT(chance.fracao) : '—', detalhe: chance ? chance.detalhe : '', tom: 'acc' },
+            { rotulo: 'Chance de premiar', valor: chance ? PCT(chance.fracao) : '—', detalhe: chance ? chance.detalhe + ', por concurso' : '', tom: 'acc' },
           ]}
         />
         {chance && (
@@ -70,11 +75,18 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
           </p>
         )}
         <p className="desc">{modo}</p>
+        {mudarOpcoes && (
+          <button type="button" className="btn texto noprint" onClick={mudarOpcoes}>
+            ‹ Mudar as opções
+          </button>
+        )}
         {result.retorno && (
-          <p className="desc num">
-            <b>Retorno médio: {BRL(result.retorno.porRealApostado)} a cada R$ 1 apostado.</b> {result.leitura}
+          <div className="chave">
+            <p className="desc num" style={{ flex: 1 }}>
+              <b style={{ color: 'var(--texto)' }}>Retorno médio: {BRL(result.retorno.porRealApostado)} a cada R$ 1 apostado.</b> {result.leitura}
+            </p>
             <Ajuda topico="retornoMedio" />
-          </p>
+          </div>
         )}
         {!result.retorno && result.leitura && <p className="desc">{result.leitura}</p>}
         {sempre && result.sempre && (
@@ -88,8 +100,8 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
 
       {n < result.B && (
         <div className="note warn">
-          Você pediu {result.B} jogos, mas só existem <b>{n}</b> diferentes com este grupo de dezenas e estas fixas. Para ter mais, aumente o grupo ou tire fixas em Montar → Opções
-          avançadas.
+          Você pediu {result.B} jogos, mas só existem <b>{n}</b> diferentes com este grupo de dezenas e estas fixas. Para ter mais, toque em "Mudar as opções" e aumente o grupo ou
+          tire fixas.
         </div>
       )}
       {result.coverage != null && !result.fullCovered && (
@@ -110,7 +122,7 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
           {n === 1 ? 'Seu jogo' : `Seus ${NUM(n)} jogos`}
           {result.popularidade ? <Ajuda topico="disputados" /> : null}
         </h2>
-        {fixas && <p className="desc">Em dourado, as dezenas fixas.</p>}
+        {fixas && <p className="desc">Em amarelo, as dezenas fixas.</p>}
         <div className="acoes noprint">
           <button type="button" className="btn" onClick={copyAll}>
             Copiar

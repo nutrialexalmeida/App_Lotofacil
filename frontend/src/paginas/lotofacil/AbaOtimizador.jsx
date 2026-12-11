@@ -1,20 +1,11 @@
 import Ajuda from '../../componentes/Ajuda.jsx';
 import Secao from '../../componentes/Secao.jsx';
 import Volante from '../../componentes/Volante.jsx';
-import PrimeirosPassos from '../../componentes/PrimeirosPassos.jsx';
-import { BRL, DZ, NUM, PCT } from '../../lib/formatos.js';
+import { BRL, NUM, PCT } from '../../lib/formatos.js';
 import { BASE, Cb, TOTAL, pTrig } from '../../lib/probabilidade.js';
 import { popcount } from '../../lib/mascaras.js';
+import { FECHAMENTOS, fraseFechamento, jogosParaFechar } from '../../lib/fechamentos.js';
 
-const MODOS = [
-  { id: 'spread', nome: 'Espalhar', frase: 'Jogos bem diferentes entre si. É o que dá mais chance de premiar.', ajuda: 'espalhar' },
-  { id: 'wheel', nome: 'Fechamento', frase: 'Garante um mínimo de pontos se o sorteio cair dentro do seu grupo de dezenas.', ajuda: 'fechamento' },
-  { id: 'always', nome: 'Pontuar sempre', frase: 'Faz pelo menos 11 pontos em todo concurso. O número de jogos é fixo.', ajuda: 'pontuarSempre' },
-];
-const OBJETIVOS = [
-  { id: 'premiar', nome: 'Premiar mais vezes', frase: 'Mais concursos com algum prêmio, mesmo que pequeno.' },
-  { id: 'valor', nome: 'Buscar prêmios maiores', frase: 'Jogos menos comuns: se ganhar, divide com menos gente.' },
-];
 const METODOS = [
   ['freq', 'Mais sorteadas'],
   ['balanced', 'Equilibrado'],
@@ -22,87 +13,42 @@ const METODOS = [
   ['manual', 'Eu escolho'],
 ];
 const VALORES = [17.5, 35, 70, 105];
-const PASSOS = ['Diga quanto quer gastar.', 'Escolha como quer jogar (ou deixe como está).', 'Toque em Gerar. Os jogos aparecem prontos para copiar.'];
+const plural = (n, um, varios) => `${NUM(n)} ${n === 1 ? um : varios}`;
 
-/** Cartões de escolha única (um por opção), cada um com nome e uma frase. */
-function Cartoes({ rotulo, opcoes, valor, aoEscolher, dois }) {
-  return (
-    <div className={'modos' + (dois ? ' dois' : '')} role="radiogroup" aria-label={rotulo}>
-      {opcoes.map((o) => (
-        <div key={o.id} className="modo">
-          <button type="button" role="radio" aria-checked={valor === o.id} className="modo-area" onClick={() => aoEscolher(o.id)}>
-            <b>
-              <i className="modo-marca" aria-hidden="true" />
-              {o.nome}
-            </b>
-            <span>{o.frase}</span>
-          </button>
-          {o.ajuda ? <Ajuda topico={o.ajuda} /> : null}
-        </div>
-      ))}
-    </div>
-  );
+/** "O que fazer aqui" de cada subjogo, em uma frase. */
+function oQueFazer(tipo, sub) {
+  if (tipo === 'espalhar' && sub === 'rapido') return 'Toque num dos valores. Os jogos saem na hora.';
+  if (tipo === 'espalhar') return 'Diga quanto quer gastar e toque em Gerar jogos.';
+  if (tipo === 'fechamento') return 'Confira o grupo de dezenas e o valor (já vêm prontos) e toque em Gerar jogos.';
+  if (sub === 'preferidas') return 'Marque as dezenas de que gosta e toque em Gerar jogos.';
+  return 'Confira quantos jogos são e quanto custam, e toque em Gerar jogos.';
 }
+const AJUDA_SUB = { premiar: 'espalharPremiar', valor: 'espalharValor', rapido: 'jogoRapido', sistema: 'sempreSistema', preferidas: 'semprePreferidas' };
 
-// Tela "Montar": 1. quanto gastar → 2. como jogar → 3. gerar. O que é opcional fica em
-// "Opções avançadas".
-export default function AbaOtimizador(p) {
-  const sempre = p.strategy === 'always';
-  const info = p.sempre.info;
-  const nFixas = popcount(p.fixedMask);
-  const nPreferidas = popcount(p.preferidasMask);
-  const plural = (n, um, varios) => `${NUM(n)} ${n === 1 ? um : varios}`;
-
-  let rotuloBotao;
-  let resumo;
-  if (p.busy) rotuloBotao = 'Gerando…';
-  else if (sempre) rotuloBotao = info ? `Gerar ${plural(info.quantidade, 'jogo', 'jogos')} por ${BRL(info.custo)}` : 'Gerar jogos';
-  else rotuloBotao = `Gerar ${plural(p.B, 'jogo', 'jogos')} por ${BRL(p.custoConcurso)}`;
-  if (sempre) resumo = 'Pontuar sempre: 11 pontos garantidos em todo concurso';
-  else
-    resumo =
-      (p.strategy === 'wheel' ? 'Fechamento' : 'Espalhar') +
-      ` · grupo de ${p.poolNums.length} dezenas` +
-      (nFixas ? ` · ${plural(nFixas, 'fixa', 'fixas')}` : '');
-
+/** Valor por concurso, em reais ou em número de jogos. */
+function Valor(p) {
   return (
-    <div className="pilha">
-      <div className="titulo-tela">
-        <h1>Monte seus jogos</h1>
-        <p>Diga quanto quer gastar e toque em Gerar. O resto já vem preenchido e é opcional.</p>
-        <Ajuda topico="lotofacil" rotulo="Como funciona" />
-      </div>
-      <PrimeirosPassos modulo="lotofacil" passos={PASSOS} />
-
-      <section className="panel">
-        <h2>
-          <span className="passo-n">1</span>Quanto quer gastar
-          <Ajuda topico="orcamento" />
-        </h2>
-        {sempre ? (
-          <p className="desc">
-            No modo <b>Pontuar sempre</b> o valor é fixo: {info ? <b className="num">{plural(info.quantidade, 'jogo', 'jogos')} por {BRL(info.custo)}</b> : 'é o custo do conjunto de jogos que fecha a garantia'}. Para
-            escolher o valor, use Espalhar ou Fechamento.
+    <>
+      {p.inputMode === 'jogos' ? (
+        <>
+          <div>
+            <label className="rotulo" htmlFor="m-jogos">Quantos jogos</label>
+            <input id="m-jogos" className="campo-grande" type="number" inputMode="numeric" min="1" max="200" value={p.nJogos} onChange={(e) => p.setNJogos(+e.target.value)} />
+          </div>
+          <p className="desc num">
+            {plural(p.B, 'jogo', 'jogos')} de R$ 3,50 = <b>{BRL(p.custoConcurso)}</b> por concurso.
           </p>
-        ) : p.inputMode === 'jogos' ? (
-          <>
-            <div>
-              <label className="rotulo" htmlFor="m-jogos">Quantos jogos</label>
-              <input id="m-jogos" className="campo-grande" type="number" inputMode="numeric" min="1" max="200" value={p.nJogos} onChange={(e) => p.setNJogos(+e.target.value)} />
-            </div>
-            <p className="desc num">
-              {plural(p.B, 'jogo', 'jogos')} de R$ 3,50 = <b>{BRL(p.custoConcurso)}</b> por concurso.
-            </p>
-            <button type="button" className="btn texto" onClick={() => p.setInputMode('orcamento')}>
-              Prefiro informar o valor em reais
-            </button>
-          </>
-        ) : (
-          <>
-            <div>
-              <label className="rotulo" htmlFor="m-valor">Valor por concurso (R$)</label>
-              <input id="m-valor" className="campo-grande" type="number" inputMode="decimal" min="3.5" step="0.5" value={p.orcamento} onChange={(e) => p.setOrcamento(+e.target.value)} />
-            </div>
+          <button type="button" className="btn texto" onClick={() => p.setInputMode('orcamento')}>
+            Prefiro informar o valor em reais
+          </button>
+        </>
+      ) : (
+        <>
+          <div>
+            <label className="rotulo" htmlFor="m-valor">Valor por concurso (R$)</label>
+            <input id="m-valor" className="campo-grande" type="number" inputMode="decimal" min="3.5" step="0.5" value={p.orcamento} onChange={(e) => p.setOrcamento(+e.target.value)} />
+          </div>
+          {p.tipo !== 'fechamento' && (
             <div className="chips" role="group" aria-label="Valores prontos">
               {VALORES.map((v) => (
                 <button key={v} type="button" className={'chip' + (p.orcamento === v ? ' on' : '')} onClick={() => p.setOrcamento(v)}>
@@ -110,179 +56,282 @@ export default function AbaOtimizador(p) {
                 </button>
               ))}
             </div>
-            <p className="desc num">
-              Dá para <b>{plural(p.B, 'jogo', 'jogos')}</b> de R$ 3,50 ({BRL(p.custoConcurso)}).
-            </p>
-            <button type="button" className="btn texto" onClick={() => p.setInputMode('jogos')}>
-              Prefiro informar o número de jogos
-            </button>
-          </>
-        )}
-        {!sempre && p.maxDistinct < p.B && (
-          <div className="note warn">
-            Com o grupo de {p.poolNums.length} dezenas{nFixas ? ` e ${plural(nFixas, 'fixa', 'fixas')}` : ''} só existem <b>{NUM(p.maxDistinct)}</b> jogos diferentes, menos que os {p.B} pedidos. Aumente o
-            grupo em "Opções avançadas" ou diminua o valor.
-          </div>
-        )}
-      </section>
-
-      <section className="panel">
-        <h2>
-          <span className="passo-n">2</span>Como quer jogar
-        </h2>
-        <Cartoes rotulo="Como quer jogar" opcoes={MODOS} valor={p.strategy} aoEscolher={p.setStrategy} />
-
-        {p.strategy === 'wheel' && (
+          )}
           <p className="desc num">
-            Seu grupo tem <b>{p.poolNums.length} dezenas</b>: {p.poolNums.map(DZ).join(' ')}. Para trocar, abra "Opções avançadas".
+            Dá para <b>{plural(p.B, 'jogo', 'jogos')}</b> de R$ 3,50 ({BRL(p.custoConcurso)}).
           </p>
-        )}
-
-        {sempre && (
-          <>
-            {p.sempre.estado === 'carregando' && <p className="desc">Calculando quantos jogos são necessários…</p>}
-            {p.sempre.estado === 'erro' && (
-              <p className="erro-leve">
-                Este modo não está disponível agora.{' '}
-                <button type="button" className="btn texto" style={{ display: 'inline', minHeight: 0 }} onClick={p.carregarSempre}>
-                  Tentar de novo
-                </button>
-              </p>
-            )}
-            {info && (
-              <>
-                <p className="leitura num">
-                  São <b>{plural(info.quantidade, 'jogo', 'jogos')}</b>, que custam <b>{BRL(info.custo)}</b> por concurso. Em troca, pelo menos um deles faz {info.minimo} pontos
-                  em qualquer sorteio.
-                </p>
-                <div className="note warn">
-                  {info.observacao ||
-                    `A garantia é de ${info.minimo} pontos (${BRL(info.premioMinimo)}) em todo concurso, mas o conjunto custa mais do que isso.`}
-                </div>
-              </>
-            )}
-            <Secao plana titulo="Dezenas preferidas" extra={nPreferidas ? plural(nPreferidas, 'marcada', 'marcadas') : 'opcional'}>
-              <p className="desc">Marque as dezenas que você gostaria de ver mais vezes nos jogos. A garantia continua a mesma.</p>
-              <Volante rotulo="Dezenas preferidas" mask={p.preferidasMask} click={p.setPreferidasMask} />
-              {nPreferidas > 0 && (
-                <button type="button" className="btn texto" onClick={() => p.setPreferidasMask(0)}>
-                  Limpar preferidas
-                </button>
-              )}
-            </Secao>
-          </>
-        )}
-
-        {!sempre && (
-          <>
-            <div className="subtitulo">
-              O que você prefere?
-              <Ajuda topico="objetivo" />
-            </div>
-            <Cartoes dois rotulo="O que você prefere" opcoes={OBJETIVOS} valor={p.objetivo} aoEscolher={p.setObjetivo} />
-            <div className="chave">
-              <label className="chave-area">
-                <input type="checkbox" checked={p.evitarPopulares} onChange={(e) => p.setEvitarPopulares(e.target.checked)} />
-                <span className="chave-trilho" aria-hidden="true" />
-                <span className="chave-texto">
-                  <b>Evitar jogos que muita gente faz</b>
-                  <span>Não muda a chance de ganhar; evita dividir o prêmio com muitos.</span>
-                </span>
-              </label>
-              <Ajuda topico="disputados" />
-            </div>
-          </>
-        )}
-      </section>
-
-      <Secao titulo="Opções avançadas" extra="opcional">
-        {!sempre && (
-          <>
-            <Secao plana titulo="Grupo de dezenas" extra={`${p.poolNums.length} dezenas`} ajuda="pool">
-              <p className="desc">Os jogos são montados só com as dezenas deste grupo. Com as 25, ficam o mais espalhados possível.</p>
-              <div className="chips" role="group" aria-label="Como escolher o grupo">
-                {METODOS.map(([k, l]) => (
-                  <button key={k} type="button" className={'chip' + (p.poolMethod === k ? ' on' : '')} onClick={() => p.setPoolMethod(k)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-              {p.poolMethod === 'manual' ? (
-                <>
-                  <p className="desc">Toque nas dezenas para marcar ou desmarcar (mínimo de 15).</p>
-                  <Volante rotulo="Grupo de dezenas" mask={p.poolMask} click={p.setPoolMask} />
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="rotulo" htmlFor="m-tamanho">Tamanho do grupo: {p.poolSize} dezenas</label>
-                    <input id="m-tamanho" type="range" min="15" max="25" value={p.poolSize} onChange={(e) => p.setPoolSize(+e.target.value)} />
-                  </div>
-                  <Volante mask={p.poolMask} />
-                  <p className="desc">Para Espalhar, use 25. Para Fechamento, de 16 a 20: acima disso a garantia precisa de jogos demais.</p>
-                </>
-              )}
-              <p className="desc num">Com este grupo dá para montar até {NUM(p.maxDistinct)} jogos diferentes.</p>
-            </Secao>
-
-            <Secao plana titulo="Dezenas fixas" extra={nFixas ? plural(nFixas, 'fixa', 'fixas') : 'nenhuma'} ajuda="fixas">
-              <p className="desc">Entram em todos os jogos. Escolha até 5, ou nenhuma.</p>
-              <Volante rotulo="Dezenas fixas" fixa mask={p.fixedMask} click={(_, n) => p.toggleFixed(n)} />
-              {nFixas > 0 && (
-                <div className="note warn">
-                  A chance de as {nFixas === 1 ? 'fixa sair' : nFixas + ' fixas saírem juntas'} é de {PCT(Cb[25 - nFixas][15 - nFixas] / TOTAL)}. Se uma falhar, todos os jogos perdem esse
-                  ponto ao mesmo tempo.
-                </div>
-              )}
-            </Secao>
-
-            {p.strategy === 'wheel' && (
-              <Secao plana titulo="Garantia do fechamento" extra={p.targetId === 'auto' ? 'automática' : 'escolhida'} ajuda="fechamento">
-                <div>
-                  <label className="rotulo" htmlFor="m-alvo">Qual garantia montar</label>
-                  <select id="m-alvo" value={p.targetId} onChange={(e) => p.setTargetId(e.target.value)}>
-                    <option value="auto">Automática: a melhor que couber em {plural(p.B, 'jogo', 'jogos')}</option>
-                    {p.TARGETS.filter((t) => t.t <= p.poolNums.length).map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label} · acontece em {PCT(pTrig(p.poolNums.length, t.t))} dos concursos
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </Secao>
-            )}
-          </>
-        )}
-
-        <Secao plana titulo="Prêmios de 14 e 15 pontos" extra={`${BRL(p.p14)} · ${BRL(p.p15)}`} ajuda="premios">
-          <p className="desc">Valores médios usados no teste no histórico. Os prêmios de 11, 12 e 13 pontos são fixos (R$ 7, R$ 14 e R$ 35).</p>
-          <div className="campos">
-            <div>
-              <label className="rotulo" htmlFor="m-p14">Prêmio médio de 14 pontos (R$)</label>
-              <input id="m-p14" type="number" inputMode="decimal" value={p.p14} onChange={(e) => p.setP14(+e.target.value)} />
-            </div>
-            <div>
-              <label className="rotulo" htmlFor="m-p15">Prêmio médio de 15 pontos (R$)</label>
-              <input id="m-p15" type="number" inputMode="decimal" value={p.p15} onChange={(e) => p.setP15(+e.target.value)} />
-            </div>
-          </div>
-        </Secao>
-
-        <Secao plana titulo="Voltar ao padrão">
-          <p className="desc">Desfaz os ajustes e gera na hora a configuração de referência: {BRL(50)} ({Math.floor(50 / BASE)} jogos) espalhados nas 25 dezenas, sem fixas.</p>
-          <button type="button" className="btn ghost" disabled={p.busy} onClick={p.calibrate}>
-            Gerar com o padrão de R$ 50
+          <button type="button" className="btn texto" onClick={() => p.setInputMode('jogos')}>
+            Prefiro informar o número de jogos
           </button>
-        </Secao>
-      </Secao>
+        </>
+      )}
+      {p.maxDistinct < p.B && (
+        <div className="note warn">
+          Com o grupo de {p.poolNums.length} dezenas{p.nFixas ? ` e ${plural(p.nFixas, 'fixa', 'fixas')}` : ''} só existem <b>{NUM(p.maxDistinct)}</b> jogos diferentes, menos que os {p.B} pedidos. Aumente o grupo ou
+          diminua o valor.
+        </div>
+      )}
+    </>
+  );
+}
 
-      {p.erroAcao && <div className="note warn" role="alert">{p.erroAcao}</div>}
+/** Grupo de dezenas: forma de escolher, tamanho e cartela. */
+function Grupo(p) {
+  return (
+    <>
+      <div className="chips" role="group" aria-label="Como escolher o grupo">
+        {METODOS.map(([k, l]) => (
+          <button key={k} type="button" className={'chip' + (p.poolMethod === k ? ' on' : '')} onClick={() => p.setPoolMethod(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {p.poolMethod === 'manual' ? (
+        <>
+          <p className="desc">Toque nas dezenas para marcar ou desmarcar (mínimo de 15). Marcadas: {p.poolNums.length}.</p>
+          <Volante rotulo="Grupo de dezenas" mask={p.poolMask} click={p.setPoolMask} />
+        </>
+      ) : (
+        <>
+          <div>
+            <label className="rotulo" htmlFor="m-tamanho">Tamanho do grupo: {p.poolSize} dezenas</label>
+            <input id="m-tamanho" type="range" min="15" max="25" value={p.poolSize} onChange={(e) => p.setPoolSize(+e.target.value)} />
+          </div>
+          <Volante mask={p.poolMask} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Fixas(p) {
+  return (
+    <Secao plana titulo="Dezenas fixas" extra={p.nFixas ? plural(p.nFixas, 'fixa', 'fixas') : 'nenhuma'} ajuda="fixas">
+      <p className="desc">Entram em todos os jogos. Escolha até 5, ou nenhuma.</p>
+      <Volante rotulo="Dezenas fixas" fixa mask={p.fixedMask} click={(_, n) => p.toggleFixed(n)} />
+      {p.nFixas > 0 && (
+        <div className="note warn">
+          A chance de as {p.nFixas === 1 ? 'fixa sair' : p.nFixas + ' fixas saírem juntas'} é de {PCT(Cb[25 - p.nFixas][15 - p.nFixas] / TOTAL)}. Se uma falhar, todos os jogos perdem esse ponto ao mesmo tempo.
+        </div>
+      )}
+    </Secao>
+  );
+}
+
+function Premios(p) {
+  return (
+    <Secao plana titulo="Prêmios de 14 e 15 pontos" extra={`${BRL(p.p14)} · ${BRL(p.p15)}`} ajuda="premios">
+      <p className="desc">Valores médios usados no teste no histórico. Os prêmios de 11, 12 e 13 pontos são fixos (R$ 7, R$ 14 e R$ 35).</p>
+      <div className="campos">
+        <div>
+          <label className="rotulo" htmlFor="m-p14">Prêmio médio de 14 pontos (R$)</label>
+          <input id="m-p14" type="number" inputMode="decimal" value={p.p14} onChange={(e) => p.setP14(+e.target.value)} />
+        </div>
+        <div>
+          <label className="rotulo" htmlFor="m-p15">Prêmio médio de 15 pontos (R$)</label>
+          <input id="m-p15" type="number" inputMode="decimal" value={p.p15} onChange={(e) => p.setP15(+e.target.value)} />
+        </div>
+      </div>
+    </Secao>
+  );
+}
+
+// Nível 4: o formulário de um subjogo, só com o que ele precisa. O opcional fica em
+// "Opções avançadas" e o botão principal fica fixo no rodapé do celular.
+export default function AbaOtimizador(p) {
+  const { tipo, sub } = p;
+  const sempre = tipo === 'sempre';
+  const info = p.sempre.info;
+  const nFixas = popcount(p.fixedMask);
+  const nPreferidas = popcount(p.preferidasMask);
+  const q = { ...p, nFixas };
+
+  const cabeca = (
+    <>
+      <div className="titulo-tela">
+        <h1>{p.nome}</h1>
+        {p.alvo ? <p>{fraseFechamento(p.alvo)}</p> : null}
+        <Ajuda topico={tipo === 'fechamento' ? 'fechamento-' + sub : AJUDA_SUB[sub]} rotulo="Como funciona?" />
+      </div>
+      <div className="faixa">
+        <b>O que fazer aqui</b>
+        <span>{oQueFazer(tipo, sub)}</span>
+      </div>
+    </>
+  );
+  const erro = p.erroAcao && (
+    <div className="note warn" role="alert">
+      {p.erroAcao}
+    </div>
+  );
+
+  // Jogo rápido: cada valor é um botão que já gera.
+  if (tipo === 'espalhar' && sub === 'rapido')
+    return (
+      <div className="pilha">
+        {cabeca}
+        <section className="panel">
+          <h2>Quanto quer gastar?</h2>
+          <div className="pilha-p">
+            {VALORES.map((v) => (
+              <button key={v} type="button" className={'btn grande' + (v === 35 ? '' : ' ghost')} disabled={p.busy} onClick={() => p.gerarRapido(v)}>
+                {p.busy ? 'Gerando…' : `${plural(Math.floor(v / BASE), 'jogo', 'jogos')} por ${BRL(v)}`}
+              </button>
+            ))}
+          </div>
+          <p className="desc">Jogos espalhados nas 25 dezenas, sem fixas, evitando os jogos que muita gente faz. Para outro valor, use "Premiar mais vezes".</p>
+        </section>
+        {erro}
+      </div>
+    );
+
+  let rotuloBotao;
+  if (p.busy) rotuloBotao = 'Gerando…';
+  else if (sempre) rotuloBotao = info ? `Gerar ${plural(info.quantidade, 'jogo', 'jogos')} por ${BRL(info.custo)}` : 'Gerar jogos';
+  else rotuloBotao = `Gerar ${plural(p.B, 'jogo', 'jogos')} por ${BRL(p.custoConcurso)}`;
+
+  let corpo;
+  if (tipo === 'espalhar')
+    corpo = (
+      <>
+        <section className="panel">
+          <h2>
+            <span className="passo-n">1</span>Quanto quer gastar
+            <Ajuda topico="orcamento" />
+          </h2>
+          <Valor {...q} />
+        </section>
+        <section className="panel">
+          <h2>
+            <span className="passo-n">2</span>Confira e gere
+          </h2>
+          <div className="chave">
+            <label className="chave-area">
+              <input type="checkbox" checked={p.evitarPopulares} onChange={(e) => p.setEvitarPopulares(e.target.checked)} />
+              <span className="chave-trilho" aria-hidden="true" />
+              <span className="chave-texto">
+                <b>Evitar jogos que muita gente faz</b>
+                <span>Não muda a chance de ganhar; evita dividir o prêmio com muitos.</span>
+              </span>
+            </label>
+            <Ajuda topico="disputados" />
+          </div>
+        </section>
+        <Secao titulo="Opções avançadas" extra="opcional">
+          <Secao plana titulo="Grupo de dezenas" extra={`${p.poolNums.length} dezenas`} ajuda="pool">
+            <p className="desc">Os jogos são montados só com as dezenas deste grupo. Para espalhar, o melhor é usar as 25.</p>
+            <Grupo {...q} />
+            <p className="desc num">Com este grupo dá para montar até {NUM(p.maxDistinct)} jogos diferentes.</p>
+          </Secao>
+          <Fixas {...q} />
+          <Premios {...q} />
+          <Secao plana titulo="Voltar ao padrão">
+            <p className="desc">Desfaz os ajustes e gera na hora a configuração de referência: {BRL(50)} ({Math.floor(50 / BASE)} jogos) espalhados nas 25 dezenas, sem fixas.</p>
+            <button type="button" className="btn ghost" disabled={p.busy} onClick={p.calibrate}>
+              Gerar com o padrão de R$ 50
+            </button>
+          </Secao>
+        </Secao>
+      </>
+    );
+  else if (tipo === 'fechamento') {
+    const f = FECHAMENTOS[sub];
+    const N = p.poolNums.length;
+    const jogos = jogosParaFechar(sub, N);
+    const condicao = p.alvo ? pTrig(N, p.alvo.t) : 0;
+    corpo = (
+      <>
+        <section className="panel">
+          <h2>
+            <span className="passo-n">1</span>Seu grupo de dezenas
+            <Ajuda topico="pool" />
+          </h2>
+          <p className="desc num">
+            Recomendado: <b>{f ? f.grupo : 18} dezenas</b>. O grupo já vem montado com as mais sorteadas; toque em "Eu escolho" para marcar as suas.
+          </p>
+          <Grupo {...q} />
+          {p.alvo && N >= p.alvo.t && (
+            <p className="desc num">
+              A condição ({p.alvo.t === 15 ? 'as 15 sorteadas' : `${p.alvo.t} das sorteadas`} no seu grupo de {N}) acontece em <b>{PCT(condicao)}</b> dos concursos.
+            </p>
+          )}
+          {p.alvo && N < p.alvo.t && <div className="note warn">Esta garantia precisa de um grupo com pelo menos {p.alvo.t} dezenas.</div>}
+        </section>
+        <section className="panel">
+          <h2>
+            <span className="passo-n">2</span>Quanto quer gastar
+            <Ajuda topico="orcamento" />
+          </h2>
+          <p className="desc num">
+            {jogos
+              ? `Com ${N} dezenas, a garantia fecha com cerca de ${plural(jogos, 'jogo', 'jogos')} (${BRL(jogos * BASE)}).`
+              : `Com ${N} dezenas o sistema monta a melhor garantia que couber no valor e mostra quanto dela ficou fechada.`}
+          </p>
+          <Valor {...q} />
+        </section>
+        <Secao titulo="Opções avançadas" extra="opcional">
+          <Fixas {...q} />
+          <Premios {...q} />
+        </Secao>
+      </>
+    );
+  } else
+    corpo = (
+      <>
+        <section className="panel">
+          {p.sempre.estado === 'carregando' && <p className="desc">Calculando quantos jogos são necessários…</p>}
+          {p.sempre.estado === 'erro' && (
+            <div className="note warn" role="alert">
+              Este modo não respondeu agora ({p.sempre.erro || 'sem resposta'}). Confira a conexão e toque em Tentar de novo.{' '}
+              <button type="button" className="btn ghost" onClick={p.carregarSempre}>
+                Tentar de novo
+              </button>
+            </div>
+          )}
+          {info && (
+            <>
+              <p className="leitura num">
+                São <b>{plural(info.quantidade, 'jogo', 'jogos')}</b>, que custam <b>{BRL(info.custo)}</b> por concurso. Em qualquer sorteio, pelo menos um deles faz {info.minimo} pontos.
+              </p>
+              <div className="note warn">
+                <b>Leia antes: </b>
+                {info.observacao || `A garantia é de ${info.minimo} pontos (${BRL(info.premioMinimo)}) em todo concurso, mas o conjunto custa mais do que isso.`}
+              </div>
+            </>
+          )}
+        </section>
+        {sub === 'preferidas' && (
+          <section className="panel">
+            <h2>
+              Suas dezenas preferidas
+              <span className="secao-extra">{nPreferidas ? plural(nPreferidas, 'marcada', 'marcadas') : 'nenhuma'}</span>
+            </h2>
+            <p className="desc">Toque nas dezenas que você gostaria de ver mais vezes. A garantia continua a mesma.</p>
+            <Volante rotulo="Dezenas preferidas" mask={p.preferidasMask} click={p.setPreferidasMask} />
+            {nPreferidas > 0 && (
+              <button type="button" className="btn texto" onClick={() => p.setPreferidasMask(0)}>
+                Limpar preferidas
+              </button>
+            )}
+          </section>
+        )}
+      </>
+    );
+
+  let resumo;
+  if (sempre) resumo = `${info ? info.minimo : 11} pontos garantidos em todo concurso`;
+  else if (tipo === 'fechamento') resumo = `Garantia ${p.nome} · grupo de ${p.poolNums.length} dezenas${nFixas ? ` · ${plural(nFixas, 'fixa', 'fixas')}` : ''}`;
+  else resumo = `${p.nome} · ${p.poolNums.length === 25 ? 'todas as 25 dezenas' : `grupo de ${p.poolNums.length} dezenas`}${nFixas ? ` · ${plural(nFixas, 'fixa', 'fixas')}` : ''}`;
+  const semPreferidas = sub === 'preferidas' && nPreferidas === 0;
+
+  return (
+    <div className="pilha">
+      {cabeca}
+      {corpo}
+      {erro}
       <section className="panel barra-acao noprint">
-        <h2>
-          <span className="passo-n">3</span>Gerar
-        </h2>
-        <div className="barra-resumo">{resumo}</div>
-        <button type="button" className="btn grande" disabled={p.busy || (sempre && p.sempre.estado !== 'ok')} onClick={p.optimize}>
+        <div className="barra-resumo">{semPreferidas ? 'Marque pelo menos uma dezena preferida' : resumo}</div>
+        <button type="button" className="btn grande" disabled={p.busy || (sempre && p.sempre.estado !== 'ok') || semPreferidas} onClick={p.optimize}>
           {rotuloBotao}
         </button>
       </section>

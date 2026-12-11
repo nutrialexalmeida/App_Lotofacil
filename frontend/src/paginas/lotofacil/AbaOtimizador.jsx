@@ -23,6 +23,13 @@ function oQueFazer(tipo, sub) {
   if (sub === 'preferidas') return 'Marque as dezenas de que gosta e toque em Gerar jogos.';
   return 'Confira quantos jogos são e quanto custam, e toque em Gerar jogos.';
 }
+const FRASE_SUB = {
+  premiar: 'Jogos bem diferentes entre si, para ter algum prêmio no maior número de concursos.',
+  valor: 'Jogos pouco comuns: a chance é a mesma, mas, se ganhar, você divide o prêmio com menos gente.',
+  rapido: 'Tudo no padrão: 25 dezenas, sem fixas, jogos espalhados.',
+  sistema: 'Um conjunto fixo de jogos com as dezenas embaralhadas pelo sistema.',
+  preferidas: 'O mesmo conjunto garantido, com as suas dezenas nos lugares que mais se repetem.',
+};
 const AJUDA_SUB = { premiar: 'espalharPremiar', valor: 'espalharValor', rapido: 'jogoRapido', sistema: 'sempreSistema', preferidas: 'semprePreferidas' };
 
 /** Valor por concurso, em reais ou em número de jogos. */
@@ -150,7 +157,7 @@ export default function AbaOtimizador(p) {
     <>
       <div className="titulo-tela">
         <h1>{p.nome}</h1>
-        {p.alvo ? <p>{fraseFechamento(p.alvo)}</p> : null}
+        <p>{p.alvo ? fraseFechamento(p.alvo) : FRASE_SUB[sub]}</p>
         <Ajuda topico={tipo === 'fechamento' ? 'fechamento-' + sub : AJUDA_SUB[sub]} rotulo="Como funciona?" />
       </div>
       <div className="faixa">
@@ -252,7 +259,8 @@ export default function AbaOtimizador(p) {
           <Grupo {...q} />
           {p.alvo && N >= p.alvo.t && (
             <p className="desc num">
-              A condição ({p.alvo.t === 15 ? 'as 15 sorteadas' : `${p.alvo.t} das sorteadas`} no seu grupo de {N}) acontece em <b>{PCT(condicao)}</b> dos concursos.
+              A condição ({p.alvo.t === 15 ? 'as 15 sorteadas' : `${p.alvo.t} das sorteadas`} no seu grupo de {N}) acontece em <b>{PCT(condicao)}</b> dos concursos
+              {condicao > 0 && condicao < 0.5 ? `, cerca de 1 vez a cada ${NUM(Math.round(1 / condicao))}` : ''}. Fora dela, os jogos ainda podem premiar, sem garantia.
             </p>
           )}
           {p.alvo && N < p.alvo.t && <div className="note warn">Esta garantia precisa de um grupo com pelo menos {p.alvo.t} dezenas.</div>}
@@ -278,28 +286,34 @@ export default function AbaOtimizador(p) {
   } else
     corpo = (
       <>
-        <section className="panel">
-          {p.sempre.estado === 'carregando' && <p className="desc">Calculando quantos jogos são necessários…</p>}
-          {p.sempre.estado === 'erro' && (
-            <div className="note warn" role="alert">
-              Este modo não respondeu agora ({p.sempre.erro || 'sem resposta'}). Confira a conexão e toque em Tentar de novo.{' '}
-              <button type="button" className="btn ghost" onClick={p.carregarSempre}>
-                Tentar de novo
-              </button>
-            </div>
-          )}
-          {info && (
-            <>
-              <p className="leitura num">
-                São <b>{plural(info.quantidade, 'jogo', 'jogos')}</b>, que custam <b>{BRL(info.custo)}</b> por concurso. Em qualquer sorteio, pelo menos um deles faz {info.minimo} pontos.
-              </p>
+        {p.sempre.estado === 'erro' ? (
+          <div className="note warn pilha-p" role="alert">
+            <span>
+              Não deu para carregar os jogos deste modo agora{p.sempre.erro ? ` (${p.sempre.erro.replace(/\.$/, '')})` : ''}. Confira a internet e toque em Tentar de novo; se continuar, use Espalhar por enquanto.
+            </span>
+            <button type="button" className="btn ghost" onClick={p.carregarSempre}>
+              Tentar de novo
+            </button>
+          </div>
+        ) : (
+          <>
+            <section className="panel">
+              {info ? (
+                <p className="leitura num">
+                  São <b>{plural(info.quantidade, 'jogo', 'jogos')}</b>, que custam <b>{BRL(info.custo)}</b> por concurso. Em qualquer sorteio, pelo menos um deles faz {info.minimo} pontos.
+                </p>
+              ) : (
+                <p className="desc">Calculando quantos jogos são necessários…</p>
+              )}
+            </section>
+            {info && (
               <div className="note warn">
                 <b>Leia antes: </b>
                 {info.observacao || `A garantia é de ${info.minimo} pontos (${BRL(info.premioMinimo)}) em todo concurso, mas o conjunto custa mais do que isso.`}
               </div>
-            </>
-          )}
-        </section>
+            )}
+          </>
+        )}
         {sub === 'preferidas' && (
           <section className="panel">
             <h2>

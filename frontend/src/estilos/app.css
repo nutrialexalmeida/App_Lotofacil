@@ -56,7 +56,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   text-decoration-color:var(--linha);text-underline-offset:3px;}
 .trilho button:hover{color:var(--texto);}
 .trilho [aria-current]{color:var(--texto);font-weight:650;}
-.trilho-sep{color:var(--linha);padding:0 2px;}
+.trilho-sep{color:#9A9EA3;padding:0 6px 0 4px;}
 
 /* ---------- menu do módulo ---------- */
 .menu{display:flex;gap:var(--e1);border-bottom:1px solid var(--linha);margin-bottom:var(--e5);}
@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .numeros{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e4);}
 .numero{min-width:0;}
 .numero-k{font-size:var(--f-p);color:var(--suave);}
-.numero-v{font-size:var(--f-g);font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-.01em;overflow-wrap:anywhere;}
+.numero-v{font-size:var(--f-g);font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-.01em;}
 .numero-d{font-size:var(--f-p);color:var(--suave);}
 
 /* ---------- avisos ---------- */
@@ -220,6 +220,8 @@ table{border-collapse:collapse;width:100%;font-size:var(--f-p);font-variant-nume
 th,td{padding:var(--e2);text-align:right;border-top:1px solid var(--linha);vertical-align:top;}
 th:first-child,td:first-child{text-align:left;padding-left:0;}
 th:last-child,td:last-child{padding-right:0;}
+td:not(:first-child){white-space:nowrap;}
+table.texto td:not(:first-child){white-space:normal;}
 thead th{border-top:none;color:var(--suave);font-weight:400;}
 table.texto td,table.texto th{text-align:left;}
 table.texto td:not(:first-child){color:var(--suave);}
@@ -253,6 +255,7 @@ tr.marcada td{color:var(--acento);font-weight:650;}
   font-weight:700;display:inline-flex;align-items:center;justify-content:center;}
 .pessoa.ok .pessoa-n{background:var(--acento-forte);color:#fff;}
 .pessoa-linha input{flex:1;min-width:0;}
+.pessoa-linha .btn{padding:0 var(--e3);flex:0 0 auto;}
 .pessoa-remover{flex:0 0 var(--toque);height:var(--toque);background:none;border:none;color:var(--suave);font-size:var(--f-g);line-height:1;border-radius:var(--raio-p);}
 .pessoa-remover:hover{color:var(--perigo);}
 .pessoa-erro{font-size:var(--f-p);color:var(--alerta-texto);}
@@ -297,6 +300,7 @@ dialog.ajuda::backdrop{background:rgba(31,35,40,.45);}
   .wrap{padding-top:var(--e5);}
   .panel{padding:var(--e5);}
   .so-celular{display:none!important;}
+  .menu-aviso{position:static;margin-left:var(--e1);}
 }
 
 /* ---------- celular ---------- */
@@ -309,7 +313,8 @@ dialog.ajuda::backdrop{background:rgba(31,35,40,.45);}
   .menu-item{flex:1;flex-direction:column;gap:2px;padding:var(--e1) 2px;border-bottom:none;margin:0;min-height:56px;justify-content:center;font-size:12px;}
   .menu-item.on{background:var(--acento-fundo);border-radius:var(--raio-p);}
   .cartoes,.cartoes.dois{grid-template-columns:1fr;}
-  .numeros{gap:var(--e3);}
+  .numeros{gap:var(--e2);}
+  .numero-v{font-size:20px;}
   .volante{max-width:none;}
   .cell{aspect-ratio:1.3;}
   .grade60{grid-template-columns:repeat(6,1fr);}

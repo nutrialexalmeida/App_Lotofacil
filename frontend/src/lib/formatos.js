@@ -2,7 +2,7 @@
 
 export const BRL = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const NUM = (v) => v.toLocaleString('pt-BR');
-export const PCT = (v) => (v * 100).toFixed(v < 0.01 && v > 0 ? 2 : 1) + '%';
+export const PCT = (v) => v >= 1 ? '100%' : (v * 100).toFixed(v < 0.01 && v > 0 ? 2 : 1).replace('.', ',') + '%';
 export const PCT4 = (v) => {
   const x = v * 100;
   let s;

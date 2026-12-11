@@ -74,7 +74,7 @@ test('retorno esperado exato e igual para qualquer conjunto de jogos distintos',
   assert.equal(b.objetivo, 'valor');
   assert.equal(a.retornoEsperado.porRealApostado, b.retornoEsperado.porRealApostado);
   assert.ok(Math.abs(a.retornoEsperado.porConcurso - 20 * esperado) < 1e-6);
-  assert.match(a.leitura, /qualquer conjunto/);
+  assert.match(a.leitura, /seja qual for a escolha/);
   assert.throws(() => otimizar({ pool: TODAS, jogos: 5, objetivo: 'lucro' }), ErroDeEntrada);
 });
 

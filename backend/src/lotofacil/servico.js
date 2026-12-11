@@ -155,10 +155,8 @@ export function retornoEsperado(quantidade, premios) {
   return {
     retornoEsperado: { porConcurso, porRealApostado, premios: { ...premios } },
     leitura:
-      `Em média, cada R$ 1,00 apostado volta R$ ${centavos(porRealApostado)} em prêmios (com os prêmios informados), ` +
-      'e isso vale para qualquer conjunto de jogos diferentes: nenhuma escolha de dezenas muda o retorno médio. ' +
-      'O que muda é a distribuição: jogos espalhados premiam em mais concursos com prêmios menores; jogos parecidos ' +
-      'premiam em menos concursos, mas juntos quando acertam.',
+      `Em média, cada R$ 1,00 apostado volta R$ ${centavos(porRealApostado)}, seja qual for a escolha de dezenas. ` +
+      'O que muda é se os prêmios vêm em mais concursos (jogos espalhados) ou juntos (jogos parecidos).',
   };
 }
 

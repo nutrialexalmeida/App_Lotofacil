@@ -24,7 +24,8 @@ const TETO_DEMAIS = 0.8; // as outras dezenas aparecem em no máximo 80% dos jog
 
 const chave = (jogo) => jogo.join('-');
 /** Acima desta fração de dezenas <= 31 entre as escolhidas, o bolão avisa sobre datas (ao acaso: 31/60 ≈ 52%). */
-const LIMIAR_DATAS = 0.5;
+// Ao acaso, 31 de 60 dezenas (~52%) vão até 31; o aviso só aparece com concentração clara em datas.
+const LIMIAR_DATAS = 0.7;
 
 /** Distribui 6×G presenças entre as dezenas, proporcionalmente ao peso e dentro dos tetos. */
 export function calcularCotas(votos, G, expoente, tetoGeral = 1) {

@@ -26,7 +26,7 @@ export default function Evidencias() {
 
   const media = dados?.teorico?.mediaAcertos ?? 9;
   const resumo = dados ? (
-    <p className="leitura">{dados.conclusao}</p>
+    <p className="pequeno">{dados.conclusao}</p>
   ) : erro ? (
     <p className="erro-leve">Este teste não está disponível agora ({erro}). Tente de novo mais tarde.</p>
   ) : (
@@ -70,7 +70,7 @@ export default function Evidencias() {
               A que mais saiu foi a {String(u.maisSorteada.dezena).padStart(2, '0')} ({NUM(u.maisSorteada.vezes)} vezes); a que menos saiu, a {String(u.menosSorteada.dezena).padStart(2, '0')} ({NUM(u.menosSorteada.vezes)}).
             </>
           )}
-          {typeof u.pValor === 'number' && <span className="suave"> (teste estatístico: p = {DEC(u.pValor, 2)})</span>}
+          {typeof u.pValor === 'number' && <span className="suave"> (teste estatístico: p {u.pValor < 0.001 ? '< 0,001' : '= ' + DEC(u.pValor, 3)})</span>}
         </div>
       )}
       {typeof dados?.teorico?.chance11 === 'number' && <p className="desc">Para comparar: um jogo qualquer faz 11 pontos ou mais em {PCT(dados.teorico.chance11)} dos concursos.</p>}

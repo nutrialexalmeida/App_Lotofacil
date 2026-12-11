@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Ajuda from '../../componentes/Ajuda.jsx';
 import { BRL, DEC } from '../../lib/formatos.js';
 import { avaliarAcumulado } from '../../servicos/megasena.js';
 
@@ -70,12 +69,14 @@ export default function Acumulado({ preco }) {
             Com prêmio de <b>{curto(r.premio)}</b>, voltam em média <b>{BRL(r.retornoPorReal)}</b> de cada R$ 1 apostado
             {r.aproximado ? <span className="pill" style={{ marginLeft: 8 }}>estimativa</span> : null}
           </p>
-          {r.leitura && <p className="desc">{r.leitura}</p>}
-          <p className="desc num">
-            {typeof r.retornoPorRealSemSena === 'number' && <>Sem contar a sena, voltam {BRL(r.retornoPorRealSemSena)} por real. </>}
-            {typeof r.pontoDeEquilibrio === 'number' && <>Voltaria R$ 1 por real com prêmio a partir de {curto(r.pontoDeEquilibrio)}.</>}
-            <Ajuda topico="acumulado" />
-          </p>
+          {r.leitura ? (
+            <p className="desc">{r.leitura}</p>
+          ) : (
+            <p className="desc num">
+              {typeof r.retornoPorRealSemSena === 'number' && <>Sem contar a sena, voltam {BRL(r.retornoPorRealSemSena)} por real. </>}
+              {typeof r.pontoDeEquilibrio === 'number' && <>Voltaria R$ 1 por real com prêmio a partir de {curto(r.pontoDeEquilibrio)}.</>}
+            </p>
+          )}
         </div>
       )}
     </>

@@ -111,7 +111,7 @@ export default function Estatisticas({ periodMode, setPeriodMode, extras, analis
       )}
 
       {dados && (
-        <Secao titulo="Combinações que se repetiram" ajuda="repetidas" extra={`${NUM(dados.repetidos[14].total)} de 14 dezenas`}>
+        <Secao titulo="Combinações que se repetiram" ajuda="repetidas">
           <p className="desc">Grupos de dezenas que saíram juntos em mais de um concurso. Escolha o tamanho do grupo.</p>
           <div className="seg" role="group" aria-label="Tamanho do grupo">
             {TAMANHOS.map((t) => (

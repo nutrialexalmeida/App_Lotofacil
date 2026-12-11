@@ -142,8 +142,13 @@ export default function Lotofacil({ tela, sub }) {
 
   // Ao abrir o formulário de um subjogo, ajusta o modo e os valores iniciais para que o caminho
   // padrão funcione sem configurar nada (o grupo e o valor sugeridos fecham a garantia).
+  const formularioAnterior = useRef('');
   useEffect(() => {
     if (!tipo || !subValido) return;
+    // o valor digitado vale dentro do mesmo tipo; ao trocar de tipo (ou de garantia), volta o sugerido
+    const chave = tipo === 'fechamento' ? tipo + '/' + subValido : tipo;
+    if (formularioAnterior.current !== chave) orcamentoMexido.current = false;
+    formularioAnterior.current = chave;
     setStrategy(TIPOS[tipo].estrategia);
     if (tipo === 'espalhar') {
       setObjetivo(subValido === 'valor' ? 'valor' : 'premiar');
@@ -196,13 +201,16 @@ export default function Lotofacil({ tela, sub }) {
   async function gerar(pedir) {
     setBusy(true);
     setErroAcao('');
+    const ondeEstava = window.location.hash;
     try {
       const r = await pedir();
       ultimoPedido.current = pedir;
       setResult(r.result);
       setMatrix(r.matrix);
       if (tipo && subValido) setOrigem([tipo, subValido]);
-      abrir('jogos');
+      // se a pessoa mudou de tela enquanto gerava, não a tira de onde está
+      if (window.location.hash === ondeEstava) abrir('jogos');
+      else avisar('Jogos gerados. Veja em "Meus jogos".');
     } catch (e) {
       setErroAcao(e.message);
     } finally {
@@ -229,7 +237,7 @@ export default function Lotofacil({ tela, sub }) {
   /** Jogo rápido: um toque, tudo no padrão (25 dezenas, sem fixas, espalhado). */
   function gerarRapido(valor) {
     setStrategy('spread');
-    setOrcamento(valor);
+    setOrcamentoBruto(valor);
     setInputMode('orcamento');
     const pedido = { poolNums: POOL25, fixedMask: 0, B: Math.max(1, Math.floor(valor / BASE)), strategy: 'spread', targetId: 'auto', objetivo: 'premiar', evitarPopulares: true, pm, extras };
     gerar(() => otimizar(pedido));
@@ -237,7 +245,7 @@ export default function Lotofacil({ tela, sub }) {
   /** Configuração de referência: R$ 50 espalhados nas 25 dezenas, sem fixas. */
   function calibrate() {
     setInputMode('orcamento');
-    setOrcamento(50);
+    setOrcamentoBruto(50);
     setStrategy('spread');
     setPoolMethod('freq');
     setPoolSize(25);

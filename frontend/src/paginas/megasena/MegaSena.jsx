@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { irPara } from '../../lib/rota.js';
 import { buscarConfigMega, criarBolao } from '../../servicos/megasena.js';
+import { avisar } from '../../componentes/Avisos.jsx';
+import Ajuda from '../../componentes/Ajuda.jsx';
 import Cabecalho from '../../componentes/Cabecalho.jsx';
 import Menu from '../../componentes/Menu.jsx';
 import TelaBolao from './TelaBolao.jsx';
@@ -96,6 +98,7 @@ export default function MegaSena({ tela }) {
     }
     setErro('');
     setOcupado(true);
+    const ondeEstava = window.location.hash;
     try {
       const r = await criarBolao({
         participantes: pessoas.map((p, i) => ({ nome: p.nome, dezenas: lidas[i].dezenas })),
@@ -105,7 +108,8 @@ export default function MegaSena({ tela }) {
         incluirOriginais,
       });
       setBolao(r);
-      abrir('jogos');
+      if (window.location.hash === ondeEstava) abrir('jogos');
+      else avisar('Bolão gerado. Veja em "Meus jogos".');
     } catch (e) {
       setErro(e.message);
     } finally {
@@ -133,6 +137,7 @@ export default function MegaSena({ tela }) {
         <div className="titulo-tela">
           <h1>Vale mais a pena hoje?</h1>
           <p>Toque no prêmio estimado do próximo concurso (ou digite) para ver quanto volta, em média, de cada real.</p>
+          <Ajuda topico="acumulado" rotulo="Como funciona?" />
         </div>
         <section className="panel">
           <Acumulado preco={Number(preco) || 6} />

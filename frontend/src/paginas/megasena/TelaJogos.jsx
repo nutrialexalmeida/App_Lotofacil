@@ -62,13 +62,22 @@ export default function TelaJogos({ bolao, gerar, ocupado, irParaBolao }) {
           Chance do bolão em um concurso
           <Ajuda topico="bolaoChances" />
         </h2>
-        <Numeros
-          itens={[
-            { rotulo: 'Sena', valor: UM_EM(chances.sena) },
-            { rotulo: 'Quina ou mais', valor: UM_EM(chances.quinaOuMais) },
-            { rotulo: 'Quadra ou mais', valor: UM_EM(chances.quadraOuMais) },
-          ]}
-        />
+        <table>
+          <tbody>
+            {[
+              ['Sena (6 acertos)', chances.sena],
+              ['Quina ou mais (5+)', chances.quinaOuMais],
+              ['Quadra ou mais (4+)', chances.quadraOuMais],
+            ].map(([rotulo, p]) => (
+              <tr key={rotulo}>
+                <td>{rotulo}</td>
+                <td>
+                  <b>{UM_EM(p)}</b>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <p className="desc">Conta exata para este conjunto de jogos, entre os {NUM(resumo.totalResultados)} resultados possíveis.</p>
       </section>
 

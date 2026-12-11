@@ -53,7 +53,7 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
   if (sempre) modo = `Pontuar sempre: pelo menos ${result.target.g} pontos em qualquer sorteio.`;
   else if (result.strategy === 'spread') modo = `Jogos espalhados ${poolSize === 25 ? 'nas 25 dezenas' : `num grupo de ${poolSize} dezenas`}${distintos === n ? ', todos diferentes entre si' : ''}.`;
   else
-    modo = `Fechamento: garante ${result.target.g} pontos se ${result.target.t} das ${poolSize} dezenas do grupo saírem (acontece em ${PCT(result.target.prob)} dos concursos).`;
+    modo = `Fechamento: garante ${result.target.g} pontos se ${result.target.t === 15 ? 'as 15 sorteadas' : `${result.target.t} das 15 sorteadas`} estiverem entre as ${poolSize} dezenas do grupo (acontece em ${PCT(result.target.prob)} dos concursos).`;
 
   return (
     <div className="pilha">
@@ -66,7 +66,7 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
           itens={[
             { rotulo: 'Jogos', valor: NUM(n) },
             { rotulo: 'Custo', valor: BRL(n * BASE), detalhe: 'por concurso' },
-            { rotulo: 'Chance de premiar', valor: chance ? PCT(chance.fracao) : '—', detalhe: chance ? chance.detalhe + ', por concurso' : '', tom: 'acc' },
+            { rotulo: 'Chance de premiar', valor: chance ? PCT(chance.fracao) : '—', detalhe: chance ? chance.detalhe : '', tom: 'acc' },
           ]}
         />
         {chance && (
@@ -196,7 +196,7 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
         </Secao>
       )}
 
-      {matrix.length > 0 && (
+      {matrix.length > 0 && result.strategy === 'wheel' && (
         <Secao titulo="Matriz de garantia" ajuda="matriz">
           <p className="desc">O mínimo de pontos do seu melhor jogo, conforme quantas das {poolSize} dezenas do grupo forem sorteadas.</p>
           <div className="rolagem">
@@ -247,7 +247,9 @@ export default function AbaJogos({ bt, busy, copyAll, exportTickets, matrix, per
             </p>
             {bt.mine.reais != null && (
               <p className="desc">
-                Prêmios reais em {NUM(bt.mine.reais)} concursos; nos demais, valores estimados.
+                {bt.mine.reais > 0
+                  ? `Prêmios reais em ${NUM(bt.mine.reais)} concursos; nos demais, valores estimados.`
+                  : 'A base não tem o valor pago nestes concursos: os prêmios de 14 e 15 pontos foram estimados com os valores médios.'}
               </p>
             )}
             <div className="rolagem">
